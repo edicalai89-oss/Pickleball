@@ -38,9 +38,9 @@
         }
     </style>
 </head>
-<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-200 selection:text-emerald-950">
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-200 selection:text-emerald-950 overflow-x-hidden">
 
-    <!-- 頂部導覽列：僅保留「複製房間連結」與「複製 LINE 戰報」，絕無下載按鈕 -->
+    <!-- 頂部導覽列：僅保留「複製房間連結」與「複製 LINE 戰報」 -->
     <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
         <div class="max-w-5xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
@@ -122,7 +122,7 @@
 
             <div class="flex items-center justify-between sm:justify-end gap-3 text-xs">
                 <div id="sync-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-bold">
-                    <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
                     <span id="sync-status-text">雲端連線中...</span>
                 </div>
                 <span id="last-sync-time" class="text-[11px] text-slate-400 font-mono">同步待命</span>
@@ -168,9 +168,7 @@
                 </form>
 
                 <!-- 球員名單標籤區 -->
-                <div id="player-list" class="flex flex-wrap gap-2">
-                    <!-- JS 動態渲染 -->
-                </div>
+                <div id="player-list" class="flex flex-wrap gap-2"></div>
 
                 <p class="text-[11px] text-slate-400">
                     💡 點擊球員名字可直接修改；任何增減與改名都會即時同步給所有球友。
@@ -194,9 +192,9 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <!-- 排賽輪數 (4~20 輪，快捷 7, 10, 12, 14) -->
                 <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
-                    <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center justify-between mb-2 gap-1">
                         <label class="text-xs font-bold text-slate-700">排賽總輪數 (4~20)</label>
-                        <div class="flex gap-1">
+                        <div class="flex gap-1 shrink-0">
                             <button type="button" onclick="setRounds(7)" class="text-[11px] px-2 py-0.5 rounded bg-white border border-slate-200 hover:border-emerald-500 text-slate-700 font-bold">7輪</button>
                             <button type="button" onclick="setRounds(10)" class="text-[11px] px-2 py-0.5 rounded bg-white border border-slate-200 hover:border-emerald-500 text-slate-700 font-bold">10輪</button>
                             <button type="button" onclick="setRounds(12)" class="text-[11px] px-2 py-0.5 rounded bg-white border border-slate-200 hover:border-emerald-500 text-slate-700 font-bold">12輪</button>
@@ -213,9 +211,9 @@
 
                 <!-- 賽制目標分數 -->
                 <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
-                    <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center justify-between mb-2 gap-1">
                         <label class="text-xs font-bold text-slate-700">賽制目標分數</label>
-                        <div class="flex gap-1">
+                        <div class="flex gap-1 shrink-0">
                             <button type="button" onclick="setTargetScore(11)" class="text-[11px] px-2 py-0.5 rounded bg-white border border-slate-200 hover:border-emerald-500 text-slate-700 font-bold">11分</button>
                             <button type="button" onclick="setTargetScore(15)" class="text-[11px] px-2 py-0.5 rounded bg-white border border-slate-200 hover:border-emerald-500 text-slate-700 font-bold">15分</button>
                             <button type="button" onclick="setTargetScore(21)" class="text-[11px] px-2 py-0.5 rounded bg-white border border-slate-200 hover:border-emerald-500 text-slate-700 font-bold">21分</button>
@@ -264,9 +262,7 @@
                                 <th class="py-2.5 pl-1.5 pr-3 sm:pr-4 text-right">淨勝分</th>
                             </tr>
                         </thead>
-                        <tbody id="standings-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm">
-                            <!-- JS 動態渲染 -->
-                        </tbody>
+                        <tbody id="standings-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
                     </table>
                 </div>
             </div>
@@ -294,9 +290,7 @@
             </div>
 
             <!-- 各輪對戰記分卡片列表 (無場下休息顯示) -->
-            <div id="result-cards-list" class="space-y-3.5">
-                <!-- JS 動態渲染 -->
-            </div>
+            <div id="result-cards-list" class="space-y-3.5"></div>
 
             <!-- 排程下方：每位球員的總排程場次統計標籤 -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-4 sm:p-5 space-y-3">
@@ -306,9 +300,7 @@
                     </h4>
                     <span class="text-[11px] text-slate-400">演算法已自動平衡上場次數</span>
                 </div>
-                <div id="player-stats-tags" class="flex flex-wrap gap-2">
-                    <!-- JS 動態渲染 -->
-                </div>
+                <div id="player-stats-tags" class="flex flex-wrap gap-2"></div>
             </div>
 
         </section>
@@ -345,9 +337,7 @@
                             <th class="py-3 pl-1.5 pr-3 sm:pr-4 text-right">總淨勝分</th>
                         </tr>
                     </thead>
-                    <tbody id="career-standings-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm">
-                        <!-- JS 動態渲染 -->
-                    </tbody>
+                    <tbody id="career-standings-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
                 </table>
             </div>
         </section>
@@ -361,9 +351,7 @@
         </div>
 
         <!-- 歷史場次卡片容器 -->
-        <div id="history-records-list" class="space-y-4">
-            <!-- JS 動態渲染 -->
-        </div>
+        <div id="history-records-list" class="space-y-4"></div>
 
     </main>
 
@@ -464,15 +452,24 @@
     <!-- 隱藏複製專用 Textarea -->
     <textarea id="clipboard-helper" class="fixed -top-96 -left-96 opacity-0 pointer-events-none" readonly></textarea>
 
-    <!-- Firebase SDK 與即時同步／歷史封存引擎 -->
+    <!-- Firebase Realtime Database SDK (Modular v10 CDN) -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getDatabase, ref, set, remove, onValue, off } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
         // ==========================================
-        // 1. 全域狀態定義
+        // 1. 專屬 Firebase Realtime Database 設定
         // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyDGQ5Wd8pQHepCJ_5Bqul5_7yWIL3JW1Mw",
+            authDomain: "pickleball-sync-cdc75.firebaseapp.com",
+            databaseURL: "https://pickleball-sync-cdc75-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "pickleball-sync-cdc75",
+            storageBucket: "pickleball-sync-cdc75.firebasestorage.app",
+            messagingSenderId: "1095839249180",
+            appId: "1:1095839249180:web:a38856ca39875a9e3d40d9"
+        };
+
         const DEFAULT_PLAYERS = ['Aya', 'Brant', 'Candice', 'Chris', 'Edica', 'Isly', 'Jerry'];
         const CLIENT_ID = 'client_' + Math.random().toString(36).substring(2, 10);
 
@@ -485,14 +482,11 @@
         let historyRecords = [];
         let expandedHistoryIds = new Set();
 
-        // Firebase 雲端同步狀態
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'pickleball-2v2-default';
+        // Firebase RTDB 狀態
         let db = null;
-        let auth = null;
         let isCloudReady = false;
         let currentRoomCode = getInitialRoomCode();
-        let unsubscribeRoom = null;
-        let unsubscribeArchives = null;
+        let activeRoomRef = null;
         let syncDebounceTimer = null;
         let pendingConfirmCallback = null;
 
@@ -539,38 +533,32 @@
         }
 
         // ==========================================
-        // 3. Firebase 初始化與即時雙向監聽
+        // 3. Firebase Realtime Database 初始化與即時同步
         // ==========================================
-        async function initFirebaseSync() {
+        function initFirebaseSync() {
             document.getElementById('room-code-input').value = currentRoomCode;
             updateUrlRoomParam(currentRoomCode);
 
             try {
-                if (typeof __firebase_config === 'undefined' || !__firebase_config) {
-                    setSyncStatus('offline', '本機離線模式');
-                    loadLocalRoomCache(currentRoomCode);
-                    loadLocalHistoryCache();
-                    renderAllFromState(false);
-                    renderHistoryView();
-                    return;
-                }
-
-                const firebaseConfig = JSON.parse(__firebase_config);
                 const app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-
+                db = getDatabase(app);
                 isCloudReady = true;
+
+                // 監聽 Firebase 系統連線狀態 (.info/connected)
+                const connectedRef = ref(db, '.info/connected');
+                onValue(connectedRef, (snap) => {
+                    if (snap.val() === true) {
+                        setSyncStatus('live', '即時同步中');
+                        updateLastSyncTimestamp();
+                    } else {
+                        setSyncStatus('connecting', '重新連線中...');
+                    }
+                });
+
                 subscribeToRoom(currentRoomCode);
                 subscribeToArchives();
             } catch (err) {
-                console.error('Firebase init failed:', err);
+                console.error('Firebase RTDB init failed:', err);
                 setSyncStatus('offline', '本機離線模式');
                 loadLocalRoomCache(currentRoomCode);
                 loadLocalHistoryCache();
@@ -580,83 +568,90 @@
         }
 
         function subscribeToRoom(roomCode) {
-            if (unsubscribeRoom) {
-                unsubscribeRoom();
-                unsubscribeRoom = null;
+            if (activeRoomRef) {
+                off(activeRoomRef);
+                activeRoomRef = null;
             }
 
             currentRoomCode = sanitizeRoomCode(roomCode);
             document.getElementById('room-code-input').value = currentRoomCode;
             updateUrlRoomParam(currentRoomCode);
 
-            if (!isCloudReady || !db || !auth.currentUser) {
+            if (!isCloudReady || !db) {
                 loadLocalRoomCache(currentRoomCode);
                 renderAllFromState(false);
                 return;
             }
 
             setSyncStatus('connecting', '連線房間中...');
-            const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomCode);
+            activeRoomRef = ref(db, `rooms/${currentRoomCode}`);
 
-            unsubscribeRoom = onSnapshot(roomDocRef, (snapshot) => {
+            onValue(activeRoomRef, (snapshot) => {
                 setSyncStatus('live', '即時同步中');
                 updateLastSyncTimestamp();
 
                 if (snapshot.exists()) {
-                    const data = snapshot.data();
+                    const data = snapshot.val();
                     if (data.updatedBy === CLIENT_ID) return;
                     applyRemoteRoomData(data);
                 } else {
+                    // 房間尚未有資料，載入預設或本機快取並建立房間初始節點
                     loadLocalRoomCache(currentRoomCode);
                     renderAllFromState(false);
                     pushRoomStateToCloud(true);
                 }
             }, (error) => {
-                console.error('Room snapshot error:', error);
-                setSyncStatus('offline', '連線異常 (切換本機)');
+                console.error('RTDB room read error:', error);
+                setSyncStatus('offline', '權限或連線異常');
                 loadLocalRoomCache(currentRoomCode);
                 renderAllFromState(false);
             });
         }
 
         function subscribeToArchives() {
-            if (!isCloudReady || !db || !auth.currentUser) return;
-            if (unsubscribeArchives) {
-                unsubscribeArchives();
-                unsubscribeArchives = null;
-            }
+            if (!isCloudReady || !db) return;
 
-            const archivesColRef = collection(db, 'artifacts', appId, 'public', 'data', 'archives');
-            unsubscribeArchives = onSnapshot(archivesColRef, (querySnap) => {
+            const archivesRef = ref(db, 'archives');
+            onValue(archivesRef, (snapshot) => {
                 const list = [];
-                querySnap.forEach((docSnap) => {
-                    const d = docSnap.data();
-                    list.push({
-                        id: docSnap.id,
-                        title: d.title || '未命名場次',
-                        dateStr: d.dateStr || '',
-                        roomCode: d.roomCode || '',
-                        createdAt: d.createdAt || 0,
-                        players: Array.isArray(d.players) ? d.players : [],
-                        doublesState: d.doublesState ? JSON.parse(d.doublesState) : null,
-                        standings: d.standings ? JSON.parse(d.standings) : [],
-                        completedMatchesCount: d.completedMatchesCount || 0
+                if (snapshot.exists()) {
+                    const val = snapshot.val();
+                    Object.keys(val).forEach((key) => {
+                        const d = val[key];
+                        if (!d) return;
+                        list.push({
+                            id: key,
+                            title: d.title || '未命名場次',
+                            dateStr: d.dateStr || '',
+                            roomCode: d.roomCode || '',
+                            createdAt: d.createdAt || 0,
+                            players: Array.isArray(d.players) ? d.players : [],
+                            doublesState: d.doublesState ? (typeof d.doublesState === 'string' ? JSON.parse(d.doublesState) : d.doublesState) : null,
+                            standings: d.standings ? (typeof d.standings === 'string' ? JSON.parse(d.standings) : d.standings) : [],
+                            completedMatchesCount: d.completedMatchesCount || 0
+                        });
                     });
-                });
+                }
                 list.sort((a, b) => b.createdAt - a.createdAt);
                 historyRecords = list;
                 saveLocalHistoryCache();
                 renderHistoryView();
             }, (err) => {
-                console.error('Archives snapshot error:', err);
+                console.error('RTDB archives read error:', err);
                 loadLocalHistoryCache();
                 renderHistoryView();
             });
         }
 
         function applyRemoteRoomData(data) {
-            if (Array.isArray(data.players)) players = data.players;
-            doublesState = data.doublesState ? JSON.parse(data.doublesState) : null;
+            if (Array.isArray(data.players) && data.players.length > 0) {
+                players = data.players;
+            }
+            if (data.doublesState) {
+                doublesState = typeof data.doublesState === 'string' ? JSON.parse(data.doublesState) : data.doublesState;
+            } else {
+                doublesState = null;
+            }
             saveLocalRoomCache(currentRoomCode);
             renderAllFromState(false);
         }
@@ -664,32 +659,32 @@
         function pushRoomStateToCloud(immediate = false) {
             saveLocalRoomCache(currentRoomCode);
 
-            if (!isCloudReady || !db || !auth.currentUser) {
+            if (!isCloudReady || !db) {
                 updateLastSyncTimestamp();
                 return;
             }
 
             const doWrite = async () => {
                 try {
-                    const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomCode);
-                    await setDoc(roomDocRef, {
+                    const roomRef = ref(db, `rooms/${currentRoomCode}`);
+                    await set(roomRef, {
                         roomCode: currentRoomCode,
                         players: players,
                         doublesState: doublesState ? JSON.stringify(doublesState) : null,
                         updatedBy: CLIENT_ID,
                         updatedAt: Date.now()
-                    }, { merge: true });
+                    });
                     setSyncStatus('live', '即時同步中');
                     updateLastSyncTimestamp();
                 } catch (err) {
-                    console.error('Sync write error:', err);
+                    console.error('RTDB write error:', err);
                     setSyncStatus('offline', '同步延遲 (已存本機)');
                 }
             };
 
             if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
             if (immediate) doWrite();
-            else syncDebounceTimer = setTimeout(doWrite, 200);
+            else syncDebounceTimer = setTimeout(doWrite, 180);
         }
 
         function saveLocalRoomCache(code) {
@@ -703,7 +698,7 @@
                 const raw = localStorage.getItem(`pickle2v2_room_${code}`);
                 if (raw) {
                     const p = JSON.parse(raw);
-                    players = Array.isArray(p.players) ? p.players : [...DEFAULT_PLAYERS];
+                    players = Array.isArray(p.players) && p.players.length > 0 ? p.players : [...DEFAULT_PLAYERS];
                     doublesState = p.doublesState || null;
                 } else {
                     players = [...DEFAULT_PLAYERS];
@@ -747,8 +742,8 @@
                 badge.className += 'bg-amber-50 text-amber-700 border-amber-200';
                 dot.className += 'bg-amber-500 animate-ping';
             } else {
-                badge.className += 'bg-slate-100 text-slate-600 border-slate-200';
-                dot.className += 'bg-slate-400';
+                badge.className += 'bg-rose-50 text-rose-700 border-rose-200';
+                dot.className += 'bg-rose-500';
             }
         }
 
@@ -971,12 +966,11 @@
 
             const targetScore = Math.max(1, parseInt(document.getElementById('target-score-input').value, 10) || 15);
             const activePlayers = [...players];
-            const n = activePlayers.length;
 
             // 多輪蒙地卡羅抽樣挑出搭檔與對手重複度最低、連打最少的最優賽程
             let bestSchedule = null;
             let lowestPenalty = Infinity;
-            const SIMULATIONS = 40;
+            const SIMULATIONS = 45;
 
             for (let sim = 0; sim < SIMULATIONS; sim++) {
                 const playCounts = {};
@@ -1005,12 +999,10 @@
                     const selectedFour = candidates.slice(0, 4);
                     const selectedSet = new Set(selectedFour);
 
-                    // 檢查連打 3 場懲罰
                     selectedFour.forEach(p => {
                         if (streakCounts[p] >= 2) simPenalty += 12;
                     });
 
-                    // 從 4 人中的 3 種分組方式挑出搭檔與對手重複度最低的組合
                     const [p0, p1, p2, p3] = selectedFour;
                     const splits = [
                         { teamA: [p0, p1], teamB: [p2, p3] },
@@ -1042,7 +1034,6 @@
 
                     simPenalty += bestSplitScore;
 
-                    // 更新統計
                     const kA = pairKey(bestSplit.teamA[0], bestSplit.teamA[1]);
                     const kB = pairKey(bestSplit.teamB[0], bestSplit.teamB[1]);
                     partnerHistory[kA] = (partnerHistory[kA] || 0) + 1;
@@ -1073,7 +1064,6 @@
                     });
                 }
 
-                // 檢查最大場次差懲罰
                 const counts = Object.values(playCounts);
                 const spread = Math.max(...counts) - Math.min(...counts);
                 simPenalty += spread * 25;
@@ -1139,7 +1129,7 @@
                             <span class="text-[11px] text-slate-400 font-semibold">目標 ${doublesState.targetScore} 分</span>
                         </div>
 
-                        <!-- 穩固響應式三欄 / 手機垂直堆疊對戰記分區 -->
+                        <!-- 穩固響應式對戰記分區 -->
                         <div class="p-3.5 sm:p-4">
                             <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-3">
                                 <!-- 隊伍 A -->
@@ -1495,14 +1485,10 @@
                 completedMatchesCount: completedMatchesCount
             };
 
-            historyRecords.unshift(recordObj);
-            saveLocalHistoryCache();
-            renderHistoryView();
-
-            if (isCloudReady && db && auth.currentUser) {
+            if (isCloudReady && db) {
                 try {
-                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'archives', archiveId);
-                    await setDoc(docRef, {
+                    const archiveRef = ref(db, `archives/${archiveId}`);
+                    await set(archiveRef, {
                         title: recordObj.title,
                         dateStr: recordObj.dateStr,
                         roomCode: recordObj.roomCode,
@@ -1514,10 +1500,16 @@
                     });
                     showToast(`已成功封存「${title}」至雲端歷史庫！`, 'success');
                 } catch (err) {
-                    console.error('Failed to save archive to cloud:', err);
+                    console.error('Failed to save archive to RTDB:', err);
+                    historyRecords.unshift(recordObj);
+                    saveLocalHistoryCache();
+                    renderHistoryView();
                     showToast('已儲存至本機歷史紀錄', 'warning');
                 }
             } else {
+                historyRecords.unshift(recordObj);
+                saveLocalHistoryCache();
+                renderHistoryView();
                 showToast(`已儲存「${title}」至歷史紀錄！`, 'success');
             }
         }
@@ -1641,6 +1633,10 @@
                         ${isExpanded ? `
                             <div class="border-t border-slate-200 bg-slate-50/50 p-4 sm:p-5 space-y-5">
                                 <div class="flex flex-wrap items-center justify-end gap-2">
+                                    <button type="button" onclick="loadArchiveIntoLiveRoom('${rec.id}')"
+                                        class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-bold">
+                                        ↩️ 載入至目前房間編輯
+                                    </button>
                                     <button type="button" onclick="copyHistoryLineReport('${rec.id}')"
                                         class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs">
                                         📋 複製該場 LINE 戰報
@@ -1725,6 +1721,19 @@
             renderHistoryView();
         };
 
+        window.loadArchiveIntoLiveRoom = function(id) {
+            const rec = historyRecords.find(r => r.id === id);
+            if (!rec) return;
+            openConfirmModal('載入歷史場次', `確定要將「${rec.title}」的賽程與比分載入至目前房間【${currentRoomCode}】嗎？這將會覆蓋目前房間內的進度並同步給所有球友。`, () => {
+                players = Array.isArray(rec.players) && rec.players.length > 0 ? [...rec.players] : [...DEFAULT_PLAYERS];
+                doublesState = rec.doublesState ? JSON.parse(JSON.stringify(rec.doublesState)) : null;
+                renderAllFromState(false);
+                pushRoomStateToCloud(true);
+                switchMainView('live');
+                showToast(`已載入「${rec.title}」至即時賽程！`, 'success');
+            });
+        };
+
         window.copyHistoryLineReport = function(id) {
             const rec = historyRecords.find(r => r.id === id);
             if (!rec || !rec.doublesState) return;
@@ -1741,9 +1750,9 @@
                 saveLocalHistoryCache();
                 renderHistoryView();
 
-                if (isCloudReady && db && auth.currentUser) {
+                if (isCloudReady && db) {
                     try {
-                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'archives', id));
+                        await remove(ref(db, `archives/${id}`));
                     } catch (e) {
                         console.error('Delete archive error:', e);
                     }
@@ -1857,7 +1866,6 @@
             const oldName = players[idx];
             players[idx] = newName;
 
-            // 若已有排賽，同步更新賽程中的球員名字
             if (doublesState && Array.isArray(doublesState.schedule)) {
                 doublesState.schedule.forEach(m => {
                     m.teamA = m.teamA.map(n => n === oldName ? newName : n);
