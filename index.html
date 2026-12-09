@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>運動組隊與排賽助手（含比分紀錄與戰績統計）</title>
+    <title>運動組隊與排賽助手（多人即時同步版）</title>
     <!-- 引入 Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- 引入 Google Fonts: Noto Sans TC & Inter -->
@@ -24,7 +24,7 @@
         }
     </script>
     <style>
-        /* 隱藏數字輸入框預設的上下箭頭，讓手機與桌面視覺更乾淨 */
+        /* 隱藏數字輸入框預設的上下箭頭，讓手機與桌面操作更直覺 */
         input[type="number"]::-webkit-inner-spin-button,
         input[type="number"]::-webkit-outer-spin-button {
             -webkit-appearance: none;
@@ -33,40 +33,76 @@
         input[type="number"] {
             -moz-appearance: textfield;
         }
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(0.85); }
+        }
+        .sync-dot-live {
+            animation: pulse-dot 2s infinite ease-in-out;
+        }
     </style>
 </head>
 <body class="bg-slate-100/80 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
 
-    <!-- 頂部導覽列 -->
+    <!-- 頂部導覽列：僅保留「複製房間連結」與「複製 LINE 文字」 -->
     <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
                 <div class="bg-emerald-500 text-slate-950 p-2 rounded-xl shadow-sm shrink-0">
                     <i data-lucide="trophy" class="w-5 h-5 stroke-[2.5]"></i>
                 </div>
                 <div class="truncate">
-                    <h1 class="text-base sm:text-xl font-extrabold tracking-tight leading-none truncate">運動組隊與排賽助手</h1>
-                    <p class="text-[11px] sm:text-xs text-slate-400 mt-1 truncate">匹克球・羽球・比分紀錄與戰績統計</p>
+                    <h1 class="text-sm sm:text-lg font-extrabold tracking-tight leading-none truncate">運動組隊與排賽助手</h1>
+                    <p class="text-[11px] text-slate-400 mt-1 truncate">多人即時同步・賽程・比分戰績</p>
                 </div>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-                <button onclick="downloadStandaloneHtml()" title="下載成獨立網頁檔案"
-                    class="text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 px-3 py-2 rounded-xl transition-all flex items-center gap-1.5 font-semibold">
-                    <i data-lucide="download" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">下載獨立網頁</span>
-                    <span class="sm:hidden">下載</span>
+            <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                <button type="button" onclick="copyRoomLink()"
+                    class="text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 active:scale-95 text-emerald-400 border border-slate-700 px-2.5 sm:px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 font-bold">
+                    <i data-lucide="link" class="w-4 h-4"></i>
+                    <span>複製房間連結</span>
                 </button>
-                <button onclick="resetToDefaultPlayers()" title="重設預設名單"
-                    class="text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-3 py-2 rounded-xl transition-all flex items-center gap-1.5 font-medium">
-                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-                    <span class="hidden md:inline">重設預設名單</span>
+                <button type="button" onclick="copyResultToClipboard()"
+                    class="text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white px-2.5 sm:px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 font-extrabold shadow-sm">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                    <span>複製 LINE 文字</span>
                 </button>
             </div>
         </div>
     </header>
 
+    <!-- 雲端即時同步房間狀態列 -->
+    <div class="bg-white border-b border-slate-200 shadow-2xs">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <!-- 左側：房間代碼輸入與切換 -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 text-xs font-extrabold text-slate-700">
+                    <i data-lucide="radio" class="w-4 h-4 text-emerald-600"></i>
+                    <span>同步房間：</span>
+                </div>
+                <form id="room-switch-form" class="flex items-center gap-1.5">
+                    <input type="text" id="room-code-input" maxlength="24" placeholder="輸入房間代碼..."
+                        class="w-32 sm:w-36 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-base sm:text-xs font-extrabold uppercase tracking-wider text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white">
+                    <button type="submit"
+                        class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-xs font-bold rounded-lg transition-all">
+                        切換房間
+                    </button>
+                </form>
+            </div>
+
+            <!-- 右側：即時連線狀態燈號與最後更新時間 -->
+            <div class="flex items-center justify-between sm:justify-end gap-3 text-xs">
+                <div id="sync-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-bold">
+                    <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span id="sync-status-text">雲端連線中...</span>
+                </div>
+                <span id="last-sync-time" class="text-[11px] text-slate-400 font-mono">尚未同步</span>
+            </div>
+        </div>
+    </div>
+
     <!-- 主要內容區塊 -->
-    <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8">
+    <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 items-start">
             
             <!-- 左側欄：名單管理區 (佔 4 欄) -->
@@ -76,13 +112,19 @@
                         <i data-lucide="users" class="w-5 h-5 text-emerald-600"></i>
                         <h2 class="font-bold text-slate-900 text-base">參加球員名單</h2>
                     </div>
-                    <span id="player-count-badge" class="bg-emerald-100 text-emerald-800 text-xs font-extrabold px-2.5 py-1 rounded-full">
-                        7 人
-                    </span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="resetToDefaultPlayers()" title="重設預設 7 人名單"
+                            class="text-[11px] text-slate-500 hover:text-emerald-700 font-semibold px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors">
+                            預設名單
+                        </button>
+                        <span id="player-count-badge" class="bg-emerald-100 text-emerald-800 text-xs font-extrabold px-2.5 py-1 rounded-full">
+                            7 人
+                        </span>
+                    </div>
                 </div>
 
                 <div class="p-4 sm:p-5 space-y-4">
-                    <!-- 新增單一球員 (font-size 16px 防止 iOS 自動放大) -->
+                    <!-- 新增單一球員 (font-size 16px 防止手機點擊自動放大) -->
                     <form id="add-player-form" class="flex gap-2">
                         <input type="text" id="new-player-input" placeholder="輸入球員名字..." 
                             class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
@@ -113,7 +155,7 @@
                     
                     <p class="text-[11px] text-slate-400 flex items-center gap-1 pt-2 border-t border-slate-100">
                         <i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i>
-                        <span>點擊名字可直接修改，變更會自動儲存於瀏覽器。</span>
+                        <span>點擊名字可直接修改，所有變更會即時同步給同房間球友。</span>
                     </p>
                 </div>
             </section>
@@ -123,12 +165,12 @@
                 
                 <!-- 模式切換 Tab -->
                 <div class="bg-slate-200/80 p-1.5 rounded-2xl grid grid-cols-2 gap-1.5">
-                    <button id="tab-doubles" onclick="switchMode('doubles')" 
+                    <button id="tab-doubles" onclick="switchMode('doubles', true)" 
                         class="py-3 px-3 sm:px-4 rounded-xl text-sm sm:text-base font-extrabold transition-all flex items-center justify-center gap-2 bg-white text-emerald-700 shadow-sm">
                         <i data-lucide="swords" class="w-4 h-4 sm:w-5 sm:h-5"></i>
                         <span>2v2 雙打循環排程</span>
                     </button>
-                    <button id="tab-teams" onclick="switchMode('teams')" 
+                    <button id="tab-teams" onclick="switchMode('teams', true)" 
                         class="py-3 px-3 sm:px-4 rounded-xl text-sm sm:text-base font-bold transition-all flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900">
                         <i data-lucide="shuffle" class="w-4 h-4 sm:w-5 sm:h-5"></i>
                         <span>隨機平均分隊</span>
@@ -140,10 +182,10 @@
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
                         <div>
                             <h3 class="text-base sm:text-lg font-extrabold text-slate-900">雙打智慧排賽設定</h3>
-                            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">平衡上場次數、避開連打三場與重複搭檔，支援即時輸入比分</p>
+                            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">優先安排上場次數最少者、避開連打三場與重複搭檔</p>
                         </div>
                         <span class="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg self-start sm:self-auto">
-                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 自動存檔中
+                            <i data-lucide="cloud" class="w-3.5 h-3.5"></i> 多人即時同步
                         </span>
                     </div>
 
@@ -199,7 +241,7 @@
                         </div>
                     </div>
 
-                    <button onclick="generateDoublesSchedule(true)" 
+                    <button type="button" onclick="generateDoublesSchedule(true)" 
                         class="w-full py-3.5 px-6 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 text-base">
                         <i data-lucide="play" class="w-5 h-5 fill-current"></i>
                         <span>產生全新 2v2 雙打賽程表</span>
@@ -210,7 +252,7 @@
                 <div id="panel-teams" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/90 p-4 sm:p-6 space-y-5">
                     <div class="border-b border-slate-100 pb-4">
                         <h3 class="text-base sm:text-lg font-extrabold text-slate-900">隨機平均分隊設定</h3>
-                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">將目前名單完全隨機打亂，並盡可能平均分配到各個隊伍</p>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">將目前名單完全隨機打亂，並平均分配到各隊（結果同步顯示於所有球友畫面）</p>
                     </div>
 
                     <div class="space-y-3">
@@ -227,7 +269,7 @@
                         </div>
                     </div>
 
-                    <button onclick="generateRandomTeams()" 
+                    <button type="button" onclick="generateRandomTeams()" 
                         class="w-full py-3.5 px-6 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-extrabold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-base">
                         <i data-lucide="shuffle" class="w-5 h-5 text-emerald-400"></i>
                         <span>一鍵隨機打亂分隊</span>
@@ -247,17 +289,13 @@
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <button id="btn-clear-scores" onclick="confirmClearAllScores()" class="hidden px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5">
+                            <button id="btn-clear-scores" type="button" onclick="confirmClearAllScores()" class="hidden px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5">
                                 <i data-lucide="eraser" class="w-4 h-4"></i>
                                 <span>清空比分</span>
                             </button>
-                            <button onclick="regenerateCurrent()" class="flex-1 sm:flex-none justify-center px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5">
+                            <button type="button" onclick="regenerateCurrent()" class="flex-1 sm:flex-none justify-center px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5">
                                 <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                                 <span>重新洗牌</span>
-                            </button>
-                            <button onclick="copyResultToClipboard()" class="flex-1 sm:flex-none justify-center px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-extrabold transition-all flex items-center gap-1.5 shadow-sm">
-                                <i data-lucide="copy" class="w-4 h-4"></i>
-                                <span>複製 LINE 文字</span>
                             </button>
                         </div>
                     </div>
@@ -296,7 +334,7 @@
 
                     <!-- 雙打每人預計場次概覽 (尚未輸入任何比分時顯示) -->
                     <div id="stats-card" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/90 p-4 sm:p-5">
-                        <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
                             <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                                 <i data-lucide="bar-chart-2" class="w-4 h-4 text-emerald-600"></i>
                                 <span>每人總排程場次統計</span>
@@ -326,7 +364,7 @@
                     <i data-lucide="clipboard-paste" class="w-5 h-5 text-emerald-600"></i>
                     <span>快速批次匯入名單</span>
                 </h3>
-                <button onclick="toggleBatchModal(false)" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                <button type="button" onclick="toggleBatchModal(false)" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
@@ -344,8 +382,8 @@
                 </div>
             </div>
             <div class="px-4 sm:px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
-                <button onclick="toggleBatchModal(false)" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200/60 transition-colors">取消</button>
-                <button onclick="processBatchImport()" class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors">確認匯入</button>
+                <button type="button" onclick="toggleBatchModal(false)" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200/60 transition-colors">取消</button>
+                <button type="button" onclick="processBatchImport()" class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors">確認匯入</button>
             </div>
         </div>
     </div>
@@ -355,7 +393,7 @@
         <div class="bg-white rounded-2xl max-w-sm w-full shadow-xl border border-slate-200 overflow-hidden">
             <div class="p-4 border-b border-slate-100 flex items-center justify-between">
                 <h3 class="font-bold text-slate-900">編輯球員名稱</h3>
-                <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                <button type="button" onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 p-1">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
@@ -370,7 +408,7 @@
         </div>
     </div>
 
-    <!-- 自訂確認視窗 Modal (取代原生 confirm) -->
+    <!-- 自訂確認視窗 Modal -->
     <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-sm w-full shadow-xl border border-slate-200 overflow-hidden">
             <div class="p-5 space-y-3">
@@ -381,8 +419,8 @@
                 <p id="confirm-message" class="text-sm text-slate-600 leading-relaxed">確定要執行此動作嗎？</p>
             </div>
             <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
-                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200/70">取消</button>
-                <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm">確定執行</button>
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200/70">取消</button>
+                <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm">確定執行</button>
             </div>
         </div>
     </div>
@@ -393,43 +431,328 @@
     <!-- 隱藏的複製專用 Textarea -->
     <textarea id="clipboard-helper" class="fixed -top-96 -left-96 opacity-0 pointer-events-none" readonly></textarea>
 
-    <script>
-        // ==========================================
-        // 1. 狀態與 localStorage 儲存鍵值定義
-        // ==========================================
-        const STORAGE_KEYS = {
-            PLAYERS: 'pickleball_app_players_v2',
-            SCHEDULE_STATE: 'pickleball_app_schedule_v2',
-            SETTINGS: 'pickleball_app_settings_v2'
-        };
+    <!-- Firebase SDK 與即時同步引擎 (Module) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+        // ==========================================
+        // 1. 全域狀態與雲端同步設定
+        // ==========================================
         const DEFAULT_PLAYERS = ['Aya', 'Brant', 'Candice', 'Chris', 'Edica', 'Isly', 'Jerry'];
-        let players = [];
+        const CLIENT_ID = 'client_' + Math.random().toString(36).substring(2, 10);
+
+        let players = [...DEFAULT_PLAYERS];
         let currentMode = 'doubles'; // 'doubles' | 'teams'
         let selectedTeamCount = 2;
-        
-        // 當前雙打賽程狀態物件：{ courts, totalRounds, targetScore, schedule: [ { round, resting, matches: [ { court, teamA, teamB, scoreA, scoreB } ] } ] }
-        let doublesState = null;
+        let doublesState = null; // { courts, totalRounds, targetScore, schedule: [...] }
+        let teamsState = null;   // { teamCount, teams: [...] }
         let lastGeneratedPlainText = '';
 
+        // 房間與雲端狀態
+        let currentRoomCode = '';
+        let db = null;
+        let auth = null;
+        let appId = 'pickleball-sync-app';
+        let unsubscribeRoom = null;
+        let isCloudReady = false;
+        let syncDebounceTimer = null;
+
+        // 取得當天日期預設房間代碼，例如 PICKLE1209
+        function getDefaultRoomCode() {
+            const now = new Date();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return `PICKLE${mm}${dd}`;
+        }
+
+        // 從網址列 ?room=xxx 解析初始房間代碼
+        function getInitialRoomCode() {
+            const params = new URLSearchParams(window.location.search);
+            const urlRoom = params.get('room');
+            if (urlRoom && urlRoom.trim()) {
+                return sanitizeRoomCode(urlRoom);
+            }
+            return getDefaultRoomCode();
+        }
+
+        function sanitizeRoomCode(raw) {
+            return raw.trim().toUpperCase().replace(/[^A-Z0-9\u4e00-\u9fa5_-]/g, '').slice(0, 24) || getDefaultRoomCode();
+        }
+
+        // 更新網址列參數 (不重新整理頁面)
+        function updateUrlRoomParam(code) {
+            try {
+                const url = new URL(window.location.href);
+                url.searchParams.set('room', code);
+                window.history.replaceState({}, '', url.toString());
+            } catch (e) {
+                // 忽略部分環境對 history.replaceState 的限制
+            }
+        }
+
         // ==========================================
-        // 2. 初始化應用程式
+        // 2. 初始化 Firebase 與自動連線房間
         // ==========================================
-        document.addEventListener('DOMContentLoaded', () => {
-            loadFromStorage();
-            renderPlayers();
-            
-            // 若有已儲存的雙打賽程，自動恢復畫面與比分
-            if (doublesState && Array.isArray(doublesState.schedule) && doublesState.schedule.length > 0) {
-                document.getElementById('courts-input').value = doublesState.courts || 1;
-                document.getElementById('rounds-input').value = doublesState.totalRounds || 10;
-                document.getElementById('target-score-input').value = doublesState.targetScore || 15;
-                renderDoublesUI();
+        async function initCloudSync() {
+            currentRoomCode = getInitialRoomCode();
+            document.getElementById('room-code-input').value = currentRoomCode;
+            updateUrlRoomParam(currentRoomCode);
+
+            // 先載入本機離線快取備援，確保開啟瞬間就有畫面
+            loadLocalCache(currentRoomCode);
+            renderAllFromState(false);
+
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    appId = typeof __app_id !== 'undefined' ? __app_id : 'pickleball-sync-app';
+                    const app = initializeApp(firebaseConfig);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    isCloudReady = true;
+                    connectToRoom(currentRoomCode);
+                } else {
+                    setSyncStatus('offline', '單機快取模式');
+                }
+            } catch (err) {
+                console.error('Cloud init fallback to local:', err);
+                setSyncStatus('offline', '離線備援模式');
+            }
+        }
+
+        function connectToRoom(roomCode) {
+            currentRoomCode = sanitizeRoomCode(roomCode);
+            document.getElementById('room-code-input').value = currentRoomCode;
+            updateUrlRoomParam(currentRoomCode);
+
+            if (unsubscribeRoom) {
+                unsubscribeRoom();
+                unsubscribeRoom = null;
             }
 
+            if (!isCloudReady || !db || !auth.currentUser) {
+                loadLocalCache(currentRoomCode);
+                renderAllFromState(false);
+                setSyncStatus('offline', '單機快取模式');
+                return;
+            }
+
+            setSyncStatus('connecting', '連線同步中...');
+
+            // 遵循規範：公開共享房間資料存放於 /artifacts/{appId}/public/data/rooms/{roomCode}
+            const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomCode);
+
+            unsubscribeRoom = onSnapshot(roomDocRef, (snapshot) => {
+                setSyncStatus('live', '即時同步中');
+                updateLastSyncTimestamp();
+
+                if (snapshot.exists()) {
+                    const data = snapshot.data();
+                    // 若是自己剛送出的更新，可跳過重繪避免輸入框閃爍；若是其他球友的變更則立即套用
+                    if (data.updatedBy === CLIENT_ID) {
+                        saveLocalCache(currentRoomCode);
+                        return;
+                    }
+
+                    applyRemoteRoomData(data);
+                } else {
+                    // 房間尚無資料，自動將目前狀態初始化寫入雲端建立房間
+                    pushRoomStateToCloud(true);
+                }
+            }, (error) => {
+                console.error('Snapshot listener error:', error);
+                setSyncStatus('offline', '連線中斷 (已啟用本機備援)');
+            });
+        }
+
+        // 套用來自雲端其他球友的即時更新
+        function applyRemoteRoomData(data) {
+            if (Array.isArray(data.players)) {
+                players = data.players;
+            }
+            if (data.currentMode === 'doubles' || data.currentMode === 'teams') {
+                currentMode = data.currentMode;
+            }
+            if (typeof data.selectedTeamCount === 'number') {
+                selectedTeamCount = data.selectedTeamCount;
+            }
+            doublesState = data.doublesState ? JSON.parse(data.doublesState) : null;
+            teamsState = data.teamsState ? JSON.parse(data.teamsState) : null;
+
+            saveLocalCache(currentRoomCode);
+            renderAllFromState(false);
+        }
+
+        // 將目前最新狀態寫入雲端（附帶防抖機制，輸入比分更流暢）
+        function pushRoomStateToCloud(immediate = false) {
+            saveLocalCache(currentRoomCode);
+
+            if (!isCloudReady || !db || !auth.currentUser) {
+                updateLastSyncTimestamp();
+                return;
+            }
+
+            const doWrite = async () => {
+                try {
+                    const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomCode);
+                    const payload = {
+                        roomCode: currentRoomCode,
+                        players: players,
+                        currentMode: currentMode,
+                        selectedTeamCount: selectedTeamCount,
+                        doublesState: doublesState ? JSON.stringify(doublesState) : null,
+                        teamsState: teamsState ? JSON.stringify(teamsState) : null,
+                        updatedBy: CLIENT_ID,
+                        updatedAt: Date.now()
+                    };
+                    await setDoc(roomDocRef, payload, { merge: true });
+                    setSyncStatus('live', '即時同步中');
+                    updateLastSyncTimestamp();
+                } catch (err) {
+                    console.error('Failed to sync to cloud:', err);
+                    setSyncStatus('offline', '同步延遲 (已存本機)');
+                }
+            };
+
+            if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+            if (immediate) {
+                doWrite();
+            } else {
+                syncDebounceTimer = setTimeout(doWrite, 220);
+            }
+        }
+
+        // 本機離線快取備援 (以房間代碼為 key)
+        function saveLocalCache(code) {
+            try {
+                const cacheObj = { players, currentMode, selectedTeamCount, doublesState, teamsState };
+                localStorage.setItem(`pickle_room_cache_${code}`, JSON.stringify(cacheObj));
+            } catch (e) {}
+        }
+
+        function loadLocalCache(code) {
+            try {
+                const raw = localStorage.getItem(`pickle_room_cache_${code}`);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    players = Array.isArray(parsed.players) ? parsed.players : [...DEFAULT_PLAYERS];
+                    currentMode = parsed.currentMode || 'doubles';
+                    selectedTeamCount = parsed.selectedTeamCount || 2;
+                    doublesState = parsed.doublesState || null;
+                    teamsState = parsed.teamsState || null;
+                } else {
+                    players = [...DEFAULT_PLAYERS];
+                    currentMode = 'doubles';
+                    selectedTeamCount = 2;
+                    doublesState = null;
+                    teamsState = null;
+                }
+            } catch (e) {
+                players = [...DEFAULT_PLAYERS];
+                doublesState = null;
+                teamsState = null;
+            }
+        }
+
+        function setSyncStatus(state, text) {
+            const badge = document.getElementById('sync-status-badge');
+            const dot = document.getElementById('sync-status-dot');
+            const label = document.getElementById('sync-status-text');
+            label.textContent = text;
+
+            if (state === 'live') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold';
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500 sync-dot-live';
+            } else if (state === 'connecting') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-bold';
+                dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-ping';
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-bold';
+                dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+            }
+        }
+
+        function updateLastSyncTimestamp() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const ss = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('last-sync-time').textContent = `更新 ${hh}:${mm}:${ss}`;
+        }
+
+        // 統一根據最新 state 重繪整個 UI
+        function renderAllFromState(shouldScroll = false) {
+            renderPlayers();
+
+            const tabDoubles = document.getElementById('tab-doubles');
+            const tabTeams = document.getElementById('tab-teams');
+            const panelDoubles = document.getElementById('panel-doubles');
+            const panelTeams = document.getElementById('panel-teams');
+
+            if (currentMode === 'doubles') {
+                tabDoubles.className = 'py-3 px-3 sm:px-4 rounded-xl text-sm sm:text-base font-extrabold transition-all flex items-center justify-center gap-2 bg-white text-emerald-700 shadow-sm';
+                tabTeams.className = 'py-3 px-3 sm:px-4 rounded-xl text-sm sm:text-base font-bold transition-all flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900';
+                panelDoubles.classList.remove('hidden');
+                panelTeams.classList.add('hidden');
+
+                if (doublesState && Array.isArray(doublesState.schedule) && doublesState.schedule.length > 0) {
+                    document.getElementById('courts-input').value = doublesState.courts || 1;
+                    document.getElementById('rounds-input').value = doublesState.totalRounds || 10;
+                    document.getElementById('target-score-input').value = doublesState.targetScore || 15;
+                    renderDoublesUI(shouldScroll);
+                } else {
+                    document.getElementById('result-container').classList.add('hidden');
+                }
+            } else {
+                tabTeams.className = 'py-3 px-3 sm:px-4 rounded-xl text-sm sm:text-base font-extrabold transition-all flex items-center justify-center gap-2 bg-white text-slate-900 shadow-sm';
+                tabDoubles.className = 'py-3 px-3 sm:px-4 rounded-xl text-sm sm:text-base font-bold transition-all flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900';
+                panelTeams.classList.remove('hidden');
+                panelDoubles.classList.add('hidden');
+
+                document.getElementById('standings-card').classList.add('hidden');
+                document.getElementById('stats-card').classList.add('hidden');
+                document.getElementById('btn-clear-scores').classList.add('hidden');
+
+                if (teamsState && Array.isArray(teamsState.teams) && teamsState.teams.length > 0) {
+                    renderTeamsResult(teamsState.teams, shouldScroll);
+                } else {
+                    document.getElementById('result-container').classList.add('hidden');
+                }
+            }
+        }
+
+        // ==========================================
+        // 3. DOM 事件綁定與初始化
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            initCloudSync();
             lucide.createIcons();
 
-            // 綁定新增球員表單
+            // 切換房間表單
+            document.getElementById('room-switch-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const inputVal = document.getElementById('room-code-input').value;
+                const cleanCode = sanitizeRoomCode(inputVal);
+                if (cleanCode === currentRoomCode) {
+                    showToast(`目前已經在「${cleanCode}」房間中`, 'info');
+                    return;
+                }
+                loadLocalCache(cleanCode);
+                renderAllFromState(false);
+                connectToRoom(cleanCode);
+                showToast(`已切換至同步房間：${cleanCode}`, 'success');
+            });
+
+            // 新增球員表單
             document.getElementById('add-player-form').addEventListener('submit', (e) => {
                 e.preventDefault();
                 const input = document.getElementById('new-player-input');
@@ -442,13 +765,13 @@
                 }
 
                 players.push(name);
-                savePlayers();
                 renderPlayers();
+                pushRoomStateToCloud(true);
                 input.value = '';
-                showToast(`已新增球員：${name}`, 'success');
+                showToast(`已新增並同步球員：${name}`, 'success');
             });
 
-            // 綁定編輯球員表單
+            // 編輯球員表單
             document.getElementById('edit-player-form').addEventListener('submit', (e) => {
                 e.preventDefault();
                 const idx = parseInt(document.getElementById('edit-player-index').value, 10);
@@ -462,10 +785,8 @@
 
                 const oldName = players[idx];
                 players[idx] = newName;
-                savePlayers();
-                renderPlayers();
 
-                // 同步更新現有賽程中的名字，讓已輸入的比分不會跑掉
+                // 同步更新現有賽程中的名字，保留已輸入比分
                 if (doublesState && doublesState.schedule) {
                     doublesState.schedule.forEach(r => {
                         r.resting = r.resting.map(n => n === oldName ? newName : n);
@@ -474,67 +795,35 @@
                             m.teamB = m.teamB.map(n => n === oldName ? newName : n);
                         });
                     });
-                    saveScheduleState();
-                    if (currentMode === 'doubles') renderDoublesUI();
                 }
 
+                renderAllFromState(false);
+                pushRoomStateToCloud(true);
                 closeEditModal();
                 showToast(`已將「${oldName}」更新為「${newName}」`, 'success');
             });
         });
 
-        function loadFromStorage() {
-            try {
-                const savedPlayers = localStorage.getItem(STORAGE_KEYS.PLAYERS);
-                if (savedPlayers) {
-                    const parsed = JSON.parse(savedPlayers);
-                    players = Array.isArray(parsed) && parsed.length > 0 ? parsed : [...DEFAULT_PLAYERS];
-                } else {
-                    players = [...DEFAULT_PLAYERS];
-                }
-
-                const savedSchedule = localStorage.getItem(STORAGE_KEYS.SCHEDULE_STATE);
-                if (savedSchedule) {
-                    doublesState = JSON.parse(savedSchedule);
-                }
-            } catch (e) {
-                players = [...DEFAULT_PLAYERS];
-                doublesState = null;
-            }
-        }
-
-        function savePlayers() {
-            localStorage.setItem(STORAGE_KEYS.PLAYERS, JSON.stringify(players));
-        }
-
-        function saveScheduleState() {
-            if (doublesState) {
-                localStorage.setItem(STORAGE_KEYS.SCHEDULE_STATE, JSON.stringify(doublesState));
-            } else {
-                localStorage.removeItem(STORAGE_KEYS.SCHEDULE_STATE);
-            }
-        }
-
-        function resetToDefaultPlayers() {
+        // ==========================================
+        // 4. 名單管理操作
+        // ==========================================
+        window.resetToDefaultPlayers = function() {
             players = [...DEFAULT_PLAYERS];
-            savePlayers();
             renderPlayers();
-            showToast('已恢復為預設 7 人名單', 'success');
-        }
+            pushRoomStateToCloud(true);
+            showToast('已恢復為預設 7 人名單並同步', 'success');
+        };
 
-        function clearAllPlayers() {
+        window.clearAllPlayers = function() {
             if (players.length === 0) return;
-            openConfirmModal('清空名單', '確定要移除目前所有的球員名單嗎？', () => {
+            openConfirmModal('清空名單', '確定要移除目前房間內所有的球員名單嗎？（其他球友畫面也會同步清空）', () => {
                 players = [];
-                savePlayers();
                 renderPlayers();
+                pushRoomStateToCloud(true);
                 showToast('已清空所有名單', 'info');
             });
-        }
+        };
 
-        // ==========================================
-        // 3. 名單渲染與 CRUD 操作
-        // ==========================================
         function renderPlayers() {
             const container = document.getElementById('player-list');
             const badge = document.getElementById('player-count-badge');
@@ -564,14 +853,14 @@
             lucide.createIcons();
         }
 
-        function removePlayer(index) {
+        window.removePlayer = function(index) {
             const removed = players.splice(index, 1)[0];
-            savePlayers();
             renderPlayers();
+            pushRoomStateToCloud(true);
             showToast(`已移除 ${removed}`, 'info');
-        }
+        };
 
-        function openEditModal(index) {
+        window.openEditModal = function(index) {
             document.getElementById('edit-player-index').value = index;
             const input = document.getElementById('edit-player-input');
             input.value = players[index];
@@ -579,15 +868,15 @@
             modal.classList.remove('hidden');
             modal.classList.add('flex');
             setTimeout(() => input.focus(), 50);
-        }
+        };
 
-        function closeEditModal() {
+        window.closeEditModal = function() {
             const modal = document.getElementById('edit-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
-        }
+        };
 
-        function toggleBatchModal(show) {
+        window.toggleBatchModal = function(show) {
             const modal = document.getElementById('batch-modal');
             if (show) {
                 modal.classList.remove('hidden');
@@ -598,9 +887,9 @@
                 modal.classList.add('hidden');
                 modal.classList.remove('flex');
             }
-        }
+        };
 
-        function processBatchImport() {
+        window.processBatchImport = function() {
             const rawText = document.getElementById('batch-textarea').value;
             const isReplace = document.getElementById('batch-replace-checkbox').checked;
 
@@ -625,45 +914,27 @@
             });
 
             players = baseList;
-            savePlayers();
             renderPlayers();
+            pushRoomStateToCloud(true);
             toggleBatchModal(false);
-            showToast(`成功匯入 ${addedCount} 位球員！`, 'success');
-        }
+            showToast(`成功匯入 ${addedCount} 位球員並同步！`, 'success');
+        };
 
         // ==========================================
-        // 4. UI 控制與模式切換
+        // 5. 模式切換與控制參數
         // ==========================================
-        function switchMode(mode) {
+        window.switchMode = function(mode, syncToCloud = true) {
             currentMode = mode;
-            const tabDoubles = document.getElementById('tab-doubles');
-            const tabTeams = document.getElementById('tab-teams');
-            const panelDoubles = document.getElementById('panel-doubles');
-            const panelTeams = document.getElementById('panel-teams');
-
-            if (mode === 'doubles') {
-                tabDoubles.className = 'py-3 px-3 sm:px-4 rounded-xl text-sm sm:text-base font-extrabold transition-all flex items-center justify-center gap-2 bg-white text-emerald-700 shadow-sm';
-                tabTeams.className = 'py-3 px-3 sm:px-4 rounded-xl text-sm sm:text-base font-bold transition-all flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900';
-                panelDoubles.classList.remove('hidden');
-                panelTeams.classList.add('hidden');
-                if (doublesState && doublesState.schedule && doublesState.schedule.length > 0) {
-                    renderDoublesUI();
-                } else {
-                    document.getElementById('result-container').classList.add('hidden');
-                }
-            } else {
-                tabTeams.className = 'py-3 px-3 sm:px-4 rounded-xl text-sm sm:text-base font-extrabold transition-all flex items-center justify-center gap-2 bg-white text-slate-900 shadow-sm';
-                tabDoubles.className = 'py-3 px-3 sm:px-4 rounded-xl text-sm sm:text-base font-bold transition-all flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900';
-                panelTeams.classList.remove('hidden');
-                panelDoubles.classList.add('hidden');
-                document.getElementById('standings-card').classList.add('hidden');
-                document.getElementById('stats-card').classList.add('hidden');
-                document.getElementById('btn-clear-scores').classList.add('hidden');
-                generateRandomTeams();
+            if (mode === 'teams' && (!teamsState || !teamsState.teams)) {
+                generateRandomTeams(false);
             }
-        }
+            renderAllFromState(false);
+            if (syncToCloud) {
+                pushRoomStateToCloud(true);
+            }
+        };
 
-        function adjustNumber(inputId, delta, min, max) {
+        window.adjustNumber = function(inputId, delta, min, max) {
             const el = document.getElementById(inputId);
             let val = parseInt(el.value, 10) || min;
             val = Math.min(max, Math.max(min, val + delta));
@@ -671,30 +942,30 @@
             if (inputId === 'target-score-input') {
                 onTargetScoreChange();
             }
-        }
+        };
 
-        function setRounds(val) {
+        window.setRounds = function(val) {
             document.getElementById('rounds-input').value = val;
-        }
+        };
 
-        function setTargetScore(val) {
+        window.setTargetScore = function(val) {
             document.getElementById('target-score-input').value = val;
             onTargetScoreChange();
-        }
+        };
 
-        function onTargetScoreChange() {
+        window.onTargetScoreChange = function() {
             const val = parseInt(document.getElementById('target-score-input').value, 10) || 15;
             if (doublesState) {
                 doublesState.targetScore = val;
-                saveScheduleState();
                 if (currentMode === 'doubles') {
                     document.getElementById('result-subtitle').textContent = `${doublesState.courts} 場地・共 ${doublesState.totalRounds} 輪・${val} 分制`;
                     updateLinePlainTextForDoubles();
                 }
+                pushRoomStateToCloud(false);
             }
-        }
+        };
 
-        function selectTeamCount(count) {
+        window.selectTeamCount = function(count) {
             selectedTeamCount = count;
             document.getElementById('custom-team-count').value = count;
             document.querySelectorAll('.team-preset-btn').forEach(btn => {
@@ -704,9 +975,9 @@
             if (activeBtn) {
                 activeBtn.className = 'team-preset-btn py-3 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-700 font-extrabold text-sm transition-all';
             }
-        }
+        };
 
-        function handleCustomTeamInput(val) {
+        window.handleCustomTeamInput = function(val) {
             const num = parseInt(val, 10);
             if (num >= 2) {
                 selectedTeamCount = num;
@@ -718,27 +989,26 @@
                     activeBtn.className = 'team-preset-btn py-3 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-700 font-extrabold text-sm transition-all';
                 }
             }
-        }
+        };
 
-        function regenerateCurrent() {
+        window.regenerateCurrent = function() {
             if (currentMode === 'doubles') {
-                const hasScores = hasAnyScoreEntered();
-                if (hasScores) {
-                    openConfirmModal('重新洗牌賽程', '目前已有輸入比分紀錄，重新產生賽程將會清空現有比分，確定要繼續嗎？', () => {
+                if (hasAnyScoreEntered()) {
+                    openConfirmModal('重新洗牌賽程', '目前已有輸入比分紀錄，重新產生賽程將會清空現有比分並同步給所有球友，確定要繼續嗎？', () => {
                         executeDoublesGeneration();
                     });
                 } else {
                     executeDoublesGeneration();
                 }
             } else {
-                generateRandomTeams();
+                generateRandomTeams(true);
             }
-        }
+        };
 
         // ==========================================
-        // 5. 演算法 A：2v2 雙打循環智慧排程
+        // 6. 演算法 A：2v2 雙打循環智慧排程
         // ==========================================
-        function generateDoublesSchedule(checkExistingScores = false) {
+        window.generateDoublesSchedule = function(checkExistingScores = false) {
             if (checkExistingScores && hasAnyScoreEntered()) {
                 openConfirmModal('產生全新賽程表', '目前賽程中已有輸入比分，產生新賽程將會覆蓋並清空現有比分，確定要繼續嗎？', () => {
                     executeDoublesGeneration();
@@ -746,7 +1016,7 @@
                 return;
             }
             executeDoublesGeneration();
-        }
+        };
 
         function executeDoublesGeneration() {
             const numPlayers = players.length;
@@ -767,7 +1037,6 @@
             }
 
             const playersPerRound = courts * 4;
-
             const playCount = new Array(numPlayers).fill(0);
             const consecutivePlay = new Array(numPlayers).fill(0);
             const consecutiveRest = new Array(numPlayers).fill(0);
@@ -781,20 +1050,11 @@
                 shuffleArray(candidateIndices);
 
                 candidateIndices.sort((a, b) => {
-                    // 1. 總上場次數少者優先
-                    if (playCount[a] !== playCount[b]) {
-                        return playCount[a] - playCount[b];
-                    }
-                    // 2. 盡量避免連續打三場 (consecutivePlay >= 2 降低優先級)
+                    if (playCount[a] !== playCount[b]) return playCount[a] - playCount[b];
                     const aTired = consecutivePlay[a] >= 2 ? 1 : 0;
                     const bTired = consecutivePlay[b] >= 2 ? 1 : 0;
-                    if (aTired !== bTired) {
-                        return aTired - bTired;
-                    }
-                    // 3. 連續休息久者優先上場
-                    if (consecutiveRest[a] !== consecutiveRest[b]) {
-                        return consecutiveRest[b] - consecutiveRest[a];
-                    }
+                    if (aTired !== bTired) return aTired - bTired;
+                    if (consecutiveRest[a] !== consecutiveRest[b]) return consecutiveRest[b] - consecutiveRest[a];
                     return 0;
                 });
 
@@ -845,24 +1105,17 @@
                 });
             }
 
-            doublesState = {
-                courts,
-                totalRounds,
-                targetScore,
-                schedule
-            };
-
-            saveScheduleState();
+            doublesState = { courts, totalRounds, targetScore, schedule };
             renderDoublesUI(true);
-            showToast(`已產生 ${totalRounds} 輪雙打賽程表！`, 'success');
+            pushRoomStateToCloud(true);
+            showToast(`已產生 ${totalRounds} 輪雙打賽程表並同步！`, 'success');
         }
 
         function findBestPairingForRound(activePlayers, courts, partnerMatrix, opponentMatrix) {
             let bestCost = Infinity;
             let bestGrouping = null;
-            const iterations = 160;
 
-            for (let iter = 0; iter < iterations; iter++) {
+            for (let iter = 0; iter < 160; iter++) {
                 const pool = [...activePlayers];
                 shuffleArray(pool);
 
@@ -896,7 +1149,7 @@
         }
 
         // ==========================================
-        // 6. 比分輸入處理與即時戰績統計計算
+        // 7. 比分輸入與即時戰績排行榜
         // ==========================================
         function hasAnyScoreEntered() {
             if (!doublesState || !doublesState.schedule) return false;
@@ -905,11 +1158,10 @@
             );
         }
 
-        function handleScoreInput(roundIdx, matchIdx, side, rawValue) {
+        window.handleScoreInput = function(roundIdx, matchIdx, side, rawValue) {
             if (!doublesState) return;
             const match = doublesState.schedule[roundIdx].matches[matchIdx];
             
-            // 允許清空或輸入非負整數
             if (rawValue === '' || rawValue === null) {
                 match[side === 'A' ? 'scoreA' : 'scoreB'] = '';
             } else {
@@ -917,13 +1169,13 @@
                 match[side === 'A' ? 'scoreA' : 'scoreB'] = num;
             }
 
-            saveScheduleState();
             updateMatchCardVisuals(roundIdx, matchIdx);
             updateStandingsAndStats();
             updateLinePlainTextForDoubles();
-        }
+            pushRoomStateToCloud(false);
+        };
 
-        function adjustMatchScore(roundIdx, matchIdx, side, delta) {
+        window.adjustMatchScore = function(roundIdx, matchIdx, side, delta) {
             if (!doublesState) return;
             const match = doublesState.schedule[roundIdx].matches[matchIdx];
             const key = side === 'A' ? 'scoreA' : 'scoreB';
@@ -932,18 +1184,17 @@
             
             match[key] = nextVal;
             
-            // 同步更新對應的 input 元素值
             const inputEl = document.getElementById(`score-input-${roundIdx}-${matchIdx}-${side}`);
             if (inputEl) inputEl.value = nextVal;
 
-            saveScheduleState();
             updateMatchCardVisuals(roundIdx, matchIdx);
             updateStandingsAndStats();
             updateLinePlainTextForDoubles();
-        }
+            pushRoomStateToCloud(false);
+        };
 
-        function confirmClearAllScores() {
-            openConfirmModal('清空所有比分', '確定要清除目前賽程中的所有比分紀錄嗎？（賽程對戰組合會保留）', () => {
+        window.confirmClearAllScores = function() {
+            openConfirmModal('清空所有比分', '確定要清除目前賽程中的所有比分紀錄嗎？（所有球友的畫面也會同步清空比分）', () => {
                 if (!doublesState) return;
                 doublesState.schedule.forEach(r => {
                     r.matches.forEach(m => {
@@ -951,13 +1202,12 @@
                         m.scoreB = '';
                     });
                 });
-                saveScheduleState();
                 renderDoublesUI(false);
+                pushRoomStateToCloud(true);
                 showToast('已清空所有比分紀錄', 'info');
             });
-        }
+        };
 
-        // 更新單場比賽卡片的勝負樣式（不重繪整個 DOM，保持輸入框焦點流暢）
         function updateMatchCardVisuals(roundIdx, matchIdx) {
             const match = doublesState.schedule[roundIdx].matches[matchIdx];
             const teamABox = document.getElementById(`team-box-${roundIdx}-${matchIdx}-A`);
@@ -974,61 +1224,47 @@
             const aWins = hasBothScores && sA > sB;
             const bWins = hasBothScores && sB > sA;
 
-            // 重設樣式
             const winClass = 'bg-emerald-50 border-2 border-emerald-500 text-slate-900 shadow-xs';
             const loseClass = 'bg-slate-50/70 border border-slate-200/70 text-slate-400';
             const neutralAClass = 'bg-emerald-50/60 border border-emerald-200/70 text-slate-800';
             const neutralBClass = 'bg-sky-50/60 border border-sky-200/70 text-slate-800';
 
             if (aWins) {
-                teamABox.className = `rounded-xl p-2.5 sm:p-3 transition-all relative ${winClass}`;
-                teamBBox.className = `rounded-xl p-2.5 sm:p-3 transition-all relative ${loseClass}`;
+                teamABox.className = `md:col-span-4 rounded-xl p-2.5 sm:p-3 transition-all relative ${winClass}`;
+                teamBBox.className = `md:col-span-4 rounded-xl p-2.5 sm:p-3 transition-all relative ${loseClass}`;
                 badgeA.classList.remove('hidden');
                 badgeB.classList.add('hidden');
             } else if (bWins) {
-                teamBBox.className = `rounded-xl p-2.5 sm:p-3 transition-all relative ${winClass}`;
-                teamABox.className = `rounded-xl p-2.5 sm:p-3 transition-all relative ${loseClass}`;
+                teamBBox.className = `md:col-span-4 rounded-xl p-2.5 sm:p-3 transition-all relative ${winClass}`;
+                teamABox.className = `md:col-span-4 rounded-xl p-2.5 sm:p-3 transition-all relative ${loseClass}`;
                 badgeB.classList.remove('hidden');
                 badgeA.classList.add('hidden');
             } else {
-                teamABox.className = `rounded-xl p-2.5 sm:p-3 transition-all relative ${neutralAClass}`;
-                teamBBox.className = `rounded-xl p-2.5 sm:p-3 transition-all relative ${neutralBClass}`;
+                teamABox.className = `md:col-span-4 rounded-xl p-2.5 sm:p-3 transition-all relative ${neutralAClass}`;
+                teamBBox.className = `md:col-span-4 rounded-xl p-2.5 sm:p-3 transition-all relative ${neutralBClass}`;
                 badgeA.classList.add('hidden');
                 badgeB.classList.add('hidden');
             }
         }
 
-        // 計算戰績並更新排行榜與統計表
         function calculatePlayerStats() {
             const statsMap = new Map();
             
-            // 先初始化目前名單中的所有球員
             players.forEach(name => {
-                statsMap.set(name, {
-                    name,
-                    scheduled: 0,
-                    played: 0,
-                    wins: 0,
-                    losses: 0,
-                    ties: 0,
-                    pf: 0, // 總得分
-                    pa: 0  // 總失分
-                });
+                statsMap.set(name, { name, scheduled: 0, played: 0, wins: 0, losses: 0, ties: 0, pf: 0, pa: 0 });
             });
 
             let completedMatchesCount = 0;
 
             doublesState.schedule.forEach(r => {
                 r.matches.forEach(m => {
-                    const allParticipants = [...m.teamA, ...m.teamB];
-                    allParticipants.forEach(p => {
+                    [...m.teamA, ...m.teamB].forEach(p => {
                         if (!statsMap.has(p)) {
                             statsMap.set(p, { name: p, scheduled: 0, played: 0, wins: 0, losses: 0, ties: 0, pf: 0, pa: 0 });
                         }
                         statsMap.get(p).scheduled += 1;
                     });
 
-                    // 只有兩邊都有輸入數字才計入完賽戰績
                     if (m.scoreA !== '' && m.scoreB !== '') {
                         completedMatchesCount++;
                         const sA = Number(m.scoreA);
@@ -1063,7 +1299,6 @@
                 return { ...st, diff, winRate };
             });
 
-            // 排行榜排序邏輯：1. 勝場多者優先 -> 2. 淨勝分高者優先 -> 3. 總得分高者優先 -> 4. 勝率高者優先
             const rankedArray = [...statsArray].sort((a, b) => {
                 if (b.wins !== a.wins) return b.wins - a.wins;
                 if (b.diff !== a.diff) return b.diff - a.diff;
@@ -1123,14 +1358,13 @@
                     `;
                 }).join('');
             } else {
-                // 尚未有完整比分時，顯示預計場次統計卡片
                 standingsCard.classList.add('hidden');
                 statsCard.classList.remove('hidden');
 
                 const statsGrid = document.getElementById('player-stats-grid');
                 const counts = statsArray.map(s => s.scheduled);
-                const minG = Math.min(...counts);
-                const maxG = Math.max(...counts);
+                const minG = counts.length ? Math.min(...counts) : 0;
+                const maxG = counts.length ? Math.max(...counts) : 0;
 
                 statsGrid.innerHTML = statsArray.map(st => {
                     const isMax = st.scheduled === maxG && maxG > minG;
@@ -1157,13 +1391,12 @@
 
             cardsList.innerHTML = doublesState.schedule.map((item, rIdx) => `
                 <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
-                    <!-- 輪次標題列 -->
                     <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             <span class="bg-slate-900 text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">第 ${item.round} 輪</span>
                             <span class="text-[11px] text-slate-400 font-medium hidden sm:inline">目標 ${doublesState.targetScore} 分</span>
                         </div>
-                        ${item.resting.length > 0 ? `
+                        ${item.resting && item.resting.length > 0 ? `
                             <div class="text-xs text-slate-600 flex items-center gap-1.5">
                                 <span class="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-md">休息</span>
                                 <span class="font-medium">${item.resting.map(r => escapeHtml(r)).join('、')}</span>
@@ -1173,7 +1406,6 @@
                         `}
                     </div>
 
-                    <!-- 各場地對戰與比分輸入區 -->
                     <div class="p-3.5 sm:p-4 divide-y divide-slate-100">
                         ${item.matches.map((m, mIdx) => {
                             const hasBoth = m.scoreA !== '' && m.scoreB !== '';
@@ -1206,37 +1438,37 @@
                                                     ${escapeHtml(m.teamA[0])} <span class="font-normal opacity-60 mx-0.5">&</span> ${escapeHtml(m.teamA[1])}
                                                 </div>
                                                 <span id="win-badge-${rIdx}-${mIdx}-A" class="${aWins ? '' : 'hidden'} shrink-0 inline-flex items-center gap-0.5 bg-emerald-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-md">
-                                                    👑 勝
+                                                    勝
                                                 </span>
                                             </div>
                                         </div>
 
-                                        <!-- 中間比分輸入控制區 -->
+                                        <!-- 中間比分輸入控制區 (font-size: 16px 防止手機縮放) -->
                                         <div class="md:col-span-4 flex items-center justify-center gap-1.5 sm:gap-2">
-                                            <!-- A 隊分數控制 -->
                                             <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
                                                 <button type="button" onclick="adjustMatchScore(${rIdx}, ${mIdx}, 'A', -1)" aria-label="左隊減一分"
-                                                    class="w-8 h-9 sm:w-8 sm:h-9 rounded-lg bg-white hover:bg-slate-50 active:scale-90 text-slate-600 font-bold text-base flex items-center justify-center shadow-2xs">-</button>
+                                                    class="w-9 h-9 rounded-lg bg-white hover:bg-slate-50 active:scale-90 text-slate-600 font-bold text-base flex items-center justify-center shadow-2xs">-</button>
                                                 <input type="number" id="score-input-${rIdx}-${mIdx}-A"
                                                     value="${m.scoreA}" placeholder="-" min="0" max="999" inputmode="numeric"
                                                     oninput="handleScoreInput(${rIdx}, ${mIdx}, 'A', this.value)"
-                                                    class="w-11 sm:w-12 h-9 text-center font-black text-base text-slate-900 bg-transparent focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-lg mx-0.5">
+                                                    style="font-size: 16px;"
+                                                    class="w-11 sm:w-12 h-9 text-center font-black text-slate-900 bg-transparent focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-lg mx-0.5">
                                                 <button type="button" onclick="adjustMatchScore(${rIdx}, ${mIdx}, 'A', 1)" aria-label="左隊加一分"
-                                                    class="w-8 h-9 sm:w-8 sm:h-9 rounded-lg bg-white hover:bg-emerald-50 active:scale-90 text-emerald-700 font-extrabold text-base flex items-center justify-center shadow-2xs">+</button>
+                                                    class="w-9 h-9 rounded-lg bg-white hover:bg-emerald-50 active:scale-90 text-emerald-700 font-extrabold text-base flex items-center justify-center shadow-2xs">+</button>
                                             </div>
 
                                             <span class="font-black text-slate-400 text-sm px-0.5">:</span>
 
-                                            <!-- B 隊分數控制 -->
                                             <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
                                                 <button type="button" onclick="adjustMatchScore(${rIdx}, ${mIdx}, 'B', -1)" aria-label="右隊減一分"
-                                                    class="w-8 h-9 sm:w-8 sm:h-9 rounded-lg bg-white hover:bg-slate-50 active:scale-90 text-slate-600 font-bold text-base flex items-center justify-center shadow-2xs">-</button>
+                                                    class="w-9 h-9 rounded-lg bg-white hover:bg-slate-50 active:scale-90 text-slate-600 font-bold text-base flex items-center justify-center shadow-2xs">-</button>
                                                 <input type="number" id="score-input-${rIdx}-${mIdx}-B"
                                                     value="${m.scoreB}" placeholder="-" min="0" max="999" inputmode="numeric"
                                                     oninput="handleScoreInput(${rIdx}, ${mIdx}, 'B', this.value)"
-                                                    class="w-11 sm:w-12 h-9 text-center font-black text-base text-slate-900 bg-transparent focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-lg mx-0.5">
+                                                    style="font-size: 16px;"
+                                                    class="w-11 sm:w-12 h-9 text-center font-black text-slate-900 bg-transparent focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-lg mx-0.5">
                                                 <button type="button" onclick="adjustMatchScore(${rIdx}, ${mIdx}, 'B', 1)" aria-label="右隊加一分"
-                                                    class="w-8 h-9 sm:w-8 sm:h-9 rounded-lg bg-white hover:bg-emerald-50 active:scale-90 text-emerald-700 font-extrabold text-base flex items-center justify-center shadow-2xs">+</button>
+                                                    class="w-9 h-9 rounded-lg bg-white hover:bg-emerald-50 active:scale-90 text-emerald-700 font-extrabold text-base flex items-center justify-center shadow-2xs">+</button>
                                             </div>
                                         </div>
 
@@ -1247,7 +1479,7 @@
                                                     ${escapeHtml(m.teamB[0])} <span class="font-normal opacity-60 mx-0.5">&</span> ${escapeHtml(m.teamB[1])}
                                                 </div>
                                                 <span id="win-badge-${rIdx}-${mIdx}-B" class="${bWins ? '' : 'hidden'} shrink-0 inline-flex items-center gap-0.5 bg-emerald-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-md">
-                                                    👑 勝
+                                                    勝
                                                 </span>
                                             </div>
                                         </div>
@@ -1268,7 +1500,6 @@
             }
         }
 
-        // 生成可直接貼上 LINE 群組的賽程與戰報文字
         function updateLinePlainTextForDoubles() {
             if (!doublesState) return;
             const { statsArray, rankedArray, completedMatchesCount } = calculatePlayerStats();
@@ -1283,7 +1514,7 @@
             lines.push('------------------------');
 
             doublesState.schedule.forEach(item => {
-                const restStr = item.resting.length > 0 ? ` (休: ${item.resting.join(', ')})` : '';
+                const restStr = item.resting && item.resting.length > 0 ? ` (休: ${item.resting.join(', ')})` : '';
                 if (item.matches.length === 1) {
                     const m = item.matches[0];
                     if (m.scoreA !== '' && m.scoreB !== '') {
@@ -1318,9 +1549,9 @@
         }
 
         // ==========================================
-        // 7. 演算法 B：隨機平均分隊
+        // 8. 演算法 B：隨機平均分隊
         // ==========================================
-        function generateRandomTeams() {
+        window.generateRandomTeams = function(syncToCloud = true) {
             const numPlayers = players.length;
             const teamCount = parseInt(document.getElementById('custom-team-count').value, 10) || selectedTeamCount || 2;
 
@@ -1345,10 +1576,15 @@
                 teams[index % teamCount].members.push(player);
             });
 
-            renderTeamsResult(teams);
-        }
+            teamsState = { teamCount, teams };
+            renderTeamsResult(teams, true);
+            if (syncToCloud) {
+                pushRoomStateToCloud(true);
+                showToast(`已分成 ${teamCount} 隊並同步！`, 'success');
+            }
+        };
 
-        function renderTeamsResult(teams) {
+        function renderTeamsResult(teams, shouldScroll = false) {
             const resultContainer = document.getElementById('result-container');
             const cardsList = document.getElementById('result-cards-list');
 
@@ -1396,36 +1632,45 @@
             lastGeneratedPlainText = textLines.join('\n');
 
             resultContainer.classList.remove('hidden');
-            resultContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            if (shouldScroll) {
+                resultContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
         }
 
         // ==========================================
-        // 8. 匯出獨立 HTML 網頁與實用工具
+        // 9. 分享房間連結、LINE 戰報複製與 Modal 工具
         // ==========================================
-        function downloadStandaloneHtml() {
+        window.copyRoomLink = function() {
+            const url = new URL(window.location.href);
+            url.searchParams.set('room', currentRoomCode);
+            const shareText = url.toString();
+
+            copyTextUsingTextarea(shareText, `已複製房間連結（房間：${currentRoomCode}），貼到 LINE 群組即可同步！`);
+        };
+
+        window.copyResultToClipboard = function() {
+            if (!lastGeneratedPlainText) {
+                showToast('請先產生賽程表或分隊結果再複製喔！', 'warning');
+                return;
+            }
+            copyTextUsingTextarea(lastGeneratedPlainText, '已複製 LINE 戰報文字！可直接貼上群組');
+        };
+
+        function copyTextUsingTextarea(text, successMsg) {
+            const helper = document.getElementById('clipboard-helper');
+            helper.value = text;
+            helper.select();
+            helper.setSelectionRange(0, 99999);
+
             try {
-                // 取得完整 HTML 原始碼，並將目前的預設名單替換成使用者最新名單，方便隨身攜帶
-                let htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-                const currentPlayersJson = JSON.stringify(players);
-                htmlContent = htmlContent.replace(
-                    /const DEFAULT_PLAYERS = \[.*?\];/,
-                    `const DEFAULT_PLAYERS = ${currentPlayersJson};`
-                );
-
-                const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                const dateStr = new Date().toISOString().slice(0, 10);
-                a.href = url;
-                a.download = `運動組隊與排賽小程式_${dateStr}.html`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-
-                showToast('已開始下載獨立網頁 (.html)！', 'success');
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showToast(successMsg, 'success');
+                } else {
+                    showToast('複製失敗，請手動選取複製', 'warning');
+                }
             } catch (err) {
-                showToast('下載失敗，請嘗試使用瀏覽器另存新檔', 'warning');
+                showToast('複製發生錯誤', 'warning');
             }
         }
 
@@ -1437,28 +1682,8 @@
             return array;
         }
 
-        function copyResultToClipboard() {
-            if (!lastGeneratedPlainText) return;
-            const helper = document.getElementById('clipboard-helper');
-            helper.value = lastGeneratedPlainText;
-            helper.select();
-            helper.setSelectionRange(0, 99999);
-
-            try {
-                const successful = document.execCommand('copy');
-                if (successful) {
-                    showToast('已複製 LINE 戰報文字！可直接貼上群組', 'success');
-                } else {
-                    showToast('複製失敗，請手動選取複製', 'warning');
-                }
-            } catch (err) {
-                showToast('複製發生錯誤', 'warning');
-            }
-        }
-
-        // 自訂確認 Modal 控制
         let pendingConfirmCallback = null;
-        function openConfirmModal(title, message, onConfirm) {
+        window.openConfirmModal = function(title, message, onConfirm) {
             document.getElementById('confirm-title').textContent = title;
             document.getElementById('confirm-message').textContent = message;
             pendingConfirmCallback = onConfirm;
@@ -1472,14 +1697,14 @@
                     pendingConfirmCallback();
                 }
             };
-        }
+        };
 
-        function closeConfirmModal() {
+        window.closeConfirmModal = function() {
             const modal = document.getElementById('confirm-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
             pendingConfirmCallback = null;
-        }
+        };
 
         function showToast(message, type = 'success') {
             const container = document.getElementById('toast-container');
