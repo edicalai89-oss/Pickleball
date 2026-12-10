@@ -756,7 +756,6 @@
         let historyRecords = [];
         let expandedHistoryIds = new Set();
         let lockedBrandIconDataUrl = '';
-        const DEFAULT_SVG_FAVICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='28' fill='%23bae6fd'/%3E%3Cpath d='M25 56 C18 35 21 20 29 18 C36 16 47 26 52 36 Z' fill='%23e8c48e' stroke='%235c4738' stroke-width='2.5'/%3E%3Cpath d='M95 56 C102 35 99 20 91 18 C84 16 73 26 68 36 Z' fill='%23e8c48e' stroke='%235c4738' stroke-width='2.5'/%3E%3Cpath d='M33 38 Q60 28 87 38 C95 43 99 51 98 58 L106 64 L99 70 L105 78 L93 83 C88 94 75 101 60 101 C45 101 32 94 27 83 L15 78 L21 70 L14 64 L22 58 C21 51 25 43 33 38 Z' fill='%23fffbeb' stroke='%235c4738' stroke-width='2.5'/%3E%3Cellipse cx='60' cy='66' rx='26' ry='19' fill='%23f5d5a3' opacity='0.75'/%3E%3Crect x='25' y='37' width='70' height='13' rx='6.5' fill='%237dd3fc' stroke='%230284c7' stroke-width='2'/%3E%3Ccircle cx='43' cy='66' r='6.5' fill='%23291d18'/%3E%3Ccircle cx='41' cy='64' r='2' fill='%23ffffff'/%3E%3Ccircle cx='77' cy='66' r='6.5' fill='%23291d18'/%3E%3Ccircle cx='75' cy='64' r='2' fill='%23ffffff'/%3E%3Cpath d='M56 74 L64 74 L60 78.5 Z' fill='%23f472b6'/%3E%3Cpath d='M53 81 Q57 84 60 80 Q63 84 67 81' fill='none' stroke='%235c4738' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='96' cy='96' r='16' fill='%23facc15' stroke='%23ca8a04' stroke-width='2'/%3E%3C/svg%3E";
 
         // 賽制設定狀態：
         // scoringMode: 'sideout' (發球得分制，預設 11 分) | 'rally' (落地得分制，可選 11 或 15 分)
@@ -985,7 +984,7 @@
         };
 
         // ==========================================
-        // 4. 日期與房間代碼工具
+        // 4. 日期與房間代碼工具（含自動防快取分享網址產生器）
         // ==========================================
         function getDefaultRoomCode() {
             return 'PICKLE2026';
@@ -1024,6 +1023,18 @@
                 url.searchParams.set('room', code);
                 window.history.replaceState({}, '', url.toString());
             } catch (e) {}
+        }
+
+        /**
+         * 產生帶有房間代碼與即時防快取時間戳記參數 (?room=...&v=...) 的分享網址
+         */
+        function buildCacheBustedRoomUrl(roomCode = currentRoomCode) {
+            const baseUrl = `${window.location.origin}${window.location.pathname}`;
+            const versionStamp = Math.floor(Date.now() / 1000);
+            const params = new URLSearchParams();
+            params.set('room', roomCode);
+            params.set('v', String(versionStamp));
+            return `${baseUrl}?${params.toString()}`;
         }
 
         // ==========================================
@@ -2038,6 +2049,7 @@
             const titleTag = customTitle ? `【${customTitle}】` : `【${currentRoomCode}】`;
             const modeLabel = getScoringModeLabel(targetState.scoringMode || 'sideout');
             const activeTarget = targetState.targetScore || 11;
+            const freshShareUrl = buildCacheBustedRoomUrl(currentRoomCode);
 
             const lines = [];
             if (hasScores) {
@@ -2070,7 +2082,7 @@
             }
             lines.push('');
             lines.push('— Edica’s Side Project: Pickleball Teams and Scorekeeper (by EL)');
-            lines.push(`🔗 ${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(currentRoomCode)}`);
+            lines.push(`🔗 ${freshShareUrl}`);
 
             return lines.join('\n');
         }
@@ -2081,13 +2093,12 @@
                 return;
             }
             const text = buildLineReportText(tournamentState, players);
-            copyTextUsingTextarea(text, '已複製 LINE 戰報文字，可直接貼上群組！');
+            copyTextToClipboard(text, '已複製 LINE 戰報文字（含防快取同步連結），可直接貼上群組！');
         };
 
         window.copyRoomLink = function() {
-            const url = new URL(window.location.href);
-            url.searchParams.set('room', currentRoomCode);
-            copyTextUsingTextarea(url.toString(), `已複製房間【${currentRoomCode}】分享連結！`);
+            const shareUrl = buildCacheBustedRoomUrl(currentRoomCode);
+            copyTextToClipboard(shareUrl, `已複製房間【${currentRoomCode}】防快取同步連結！`);
         };
 
         // ==========================================
@@ -2367,7 +2378,7 @@
             const rec = historyRecords.find(r => r.id === id);
             if (!rec || !rec.tournamentState) return;
             const reportText = buildLineReportText(rec.tournamentState, rec.players, rec.title);
-            copyTextUsingTextarea(reportText, `已複製「${rec.title}」的 LINE 戰報！`);
+            copyTextToClipboard(reportText, `已複製「${rec.title}」的 LINE 戰報！`);
         };
 
         window.confirmDeleteArchive = function(id) {
@@ -2391,9 +2402,9 @@
         };
 
         // ==========================================
-        // 12. 剪貼簿複製、自訂 Modal 與 Toast
+        // 12. 剪貼簿複製（支援 Clipboard API 與 Textarea 備援）、自訂 Modal 與 Toast
         // ==========================================
-        function copyTextUsingTextarea(text, successMsg) {
+        function fallbackCopyUsingTextarea(text, successMsg) {
             const helper = document.getElementById('clipboard-helper');
             helper.value = text;
             helper.select();
@@ -2407,6 +2418,20 @@
                 }
             } catch (e) {
                 showToast('複製失敗，請手動選取複製', 'warning');
+            }
+        }
+
+        function copyTextToClipboard(text, successMsg) {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard.writeText(text)
+                    .then(() => {
+                        showToast(successMsg, 'success');
+                    })
+                    .catch(() => {
+                        fallbackCopyUsingTextarea(text, successMsg);
+                    });
+            } else {
+                fallbackCopyUsingTextarea(text, successMsg);
             }
         }
 
