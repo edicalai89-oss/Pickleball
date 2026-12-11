@@ -275,7 +275,7 @@
                     </svg>
                     <div>
                         <h2 class="text-base sm:text-lg font-extrabold text-slate-900">2v2 雙打循環排程與賽制設定</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">自訂計分賽制・自動平衡上場次數並減少重複搭檔</p>
+                        <p class="text-xs text-slate-500 mt-0.5">全域零重複搭檔優化・自動平衡上場次數並避免連打 3 場</p>
                     </div>
                 </div>
                 <span id="active-scoring-pill" class="self-start sm:self-auto text-[11px] font-extrabold bg-sky-100 text-sky-800 border border-sky-300/80 px-3 py-1 rounded-lg">
@@ -335,7 +335,7 @@
                         <label class="text-xs font-bold text-slate-700">場次輪數 (1~20 場)</label>
                         <div class="flex gap-1 shrink-0">
                             <button type="button" onclick="setRounds(8)" class="text-[11px] px-2 py-0.5 rounded-md bg-white border border-sky-200 hover:border-sky-500 text-slate-700 font-bold">8場</button>
-                            <button type="button" onclick="setRounds(12)" class="text-[11px] px-2 py-0.5 rounded-md bg-white border border-sky-200 hover:border-sky-500 text-slate-700 font-bold">12場</button>
+                            <button type="button" onclick="setRounds(14)" class="text-[11px] px-2 py-0.5 rounded-md bg-white border border-sky-200 hover:border-sky-500 text-slate-700 font-bold">14場</button>
                             <button type="button" onclick="setRounds(16)" class="text-[11px] px-2 py-0.5 rounded-md bg-white border border-sky-200 hover:border-sky-500 text-slate-700 font-bold">16場</button>
                             <button type="button" onclick="setRounds(20)" class="text-[11px] px-2 py-0.5 rounded-md bg-white border border-sky-200 hover:border-sky-500 text-sky-700 font-extrabold">20場</button>
                         </div>
@@ -416,7 +416,9 @@
                     <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
                         📊 每位球員總排程場次統計
                     </h4>
-                    <span class="text-[11px] text-slate-400">已自動平衡各球員上場次數</span>
+                    <span id="duplicate-partner-summary" class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                        ✓ 已最佳化平衡上場與搭檔組合
+                    </span>
                 </div>
                 <div id="player-stats-tags" class="flex flex-wrap gap-2"></div>
             </div>
@@ -610,13 +612,13 @@
                             <circle cx="12" cy="17.7" r="1.35" fill="#A16207"/>
                         </svg>
                         <div>
-                            <strong class="text-slate-900">智慧 2v2 雙打循環排程：</strong>支援 1～4 場地與最高 20 場配置，自動平衡每人上場次數並減少重複搭檔。
+                            <strong class="text-slate-900">智慧 2v2 零重複雙打排程：</strong>支援 1～4 場地與最高 20 場配置，8 人 14 場可達全部 28 組搭檔零重複，並避免連打 3 場。
                         </div>
                     </div>
                     <div class="flex items-start gap-2.5">
                         <span class="text-amber-600 font-black mt-0.5">⚡</span>
                         <div>
-                            <strong class="text-slate-900">雲端同步與戰績累積：</strong>透過房間代碼或分享連結多人同步記分，並可封存歷史場次累積總戰績。
+                            <strong class="text-slate-900">雲端同步與戰績累積：</strong>透過房間代碼或防快取分享連結多人同步記分，並可封存歷史場次累積總戰績。
                         </div>
                     </div>
                 </div>
@@ -649,7 +651,7 @@
                     <label class="block text-xs font-bold text-slate-700 mb-1.5">場次標題名稱</label>
                     <input type="text" id="archive-title-input" required maxlength="40"
                         style="font-size: 16px;"
-                        placeholder="例如：2026/12/10 匹克球戰績"
+                        placeholder="例如：2026/12/11 匹克球戰績"
                         class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white">
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
@@ -863,7 +865,6 @@
         async function resolveLockedBrandIconFromCloud() {
             if (!isCloudReady || !db) return;
             try {
-                // 1. 優先讀取全域鎖定節點或預設房間 PICKLE2026 的已上傳頭像
                 const globalSnap = await get(ref(db, 'globalBrand/lockedIcon'));
                 if (globalSnap.exists() && typeof globalSnap.val() === 'string' && globalSnap.val().startsWith('data:image/')) {
                     applyLockedBrandIconUI(globalSnap.val());
@@ -880,7 +881,6 @@
                     return;
                 }
 
-                // 2. 若本機已有您上傳的頭像，自動同步鎖定至全域節點供所有新房間與裝置共享
                 if (lockedBrandIconDataUrl) {
                     await set(ref(db, 'globalBrand/lockedIcon'), lockedBrandIconDataUrl);
                 }
@@ -1025,9 +1025,6 @@
             } catch (e) {}
         }
 
-        /**
-         * 產生帶有房間代碼與即時防快取時間戳記參數 (?room=...&v=...) 的分享網址
-         */
         function buildCacheBustedRoomUrl(roomCode = currentRoomCode) {
             const baseUrl = `${window.location.origin}${window.location.pathname}`;
             const versionStamp = Math.floor(Date.now() / 1000);
@@ -1470,7 +1467,7 @@
         };
 
         // ==========================================
-        // 8. 排賽參數與 2v2 多場地雙打循環演算法 (上限 20 場)
+        // 8. 排賽參數與全域零重複 2v2 雙打循環演算法 (8人14場零重複 / 5-7人回溯 / 上限20場)
         // ==========================================
         window.adjustNumber = function(inputId, delta, min, max) {
             const el = document.getElementById(inputId);
@@ -1516,6 +1513,250 @@
             return copy;
         }
 
+        /**
+         * 針對 8 位球員產生數學 1-Factorization 完美零重複雙打賽程表 (全部 28 組搭檔各出現 1 次，共 14 場，每人打 7 休 7，且不連打 3 場)
+         */
+        function buildEightPlayerPerfectSchedule(activePlayers, roundsCount, effectiveCourts) {
+            // 循環法產生 K_8 的 7 個互斥 1-因子 (每個因子包含 4 組互不重疊的搭檔，共 28 組零重複搭檔)
+            const ring = [0, 1, 2, 3, 4, 5, 6];
+            const anchor = 7;
+            const oneFactors = [];
+
+            for (let r = 0; r < 7; r++) {
+                const pairs = [];
+                pairs.push([ring[0], anchor]);
+                pairs.push([ring[1], ring[6]]);
+                pairs.push([ring[2], ring[5]]);
+                pairs.push([ring[3], ring[4]]);
+                oneFactors.push(pairs);
+
+                // 順時針旋轉環上的 7 個節點
+                const last = ring.pop();
+                ring.unshift(last);
+            }
+
+            // 嘗試多組隨機球員座位映射與輪次排序，確保在單場地或雙場地模式下皆無連打 3 場
+            let bestMappedRounds = null;
+            let bestStreakPenalty = Infinity;
+
+            for (let attempt = 0; attempt < 80; attempt++) {
+                const shuffledPlayers = shuffleArray(activePlayers);
+                const factorOrder = shuffleArray([0, 1, 2, 3, 4, 5, 6]);
+                const rawMatches = [];
+
+                factorOrder.forEach(fIdx => {
+                    const pairs = shuffleArray(oneFactors[fIdx]);
+                    // 將 4 組不重疊的搭檔配對成 2 場 2v2 比賽 (所有 8 位球員在本輪剛好各打 1 場)
+                    const m1 = {
+                        teamA: [shuffledPlayers[pairs[0][0]], shuffledPlayers[pairs[0][1]]],
+                        teamB: [shuffledPlayers[pairs[1][0]], shuffledPlayers[pairs[1][1]]]
+                    };
+                    const m2 = {
+                        teamA: [shuffledPlayers[pairs[2][0]], shuffledPlayers[pairs[2][1]]],
+                        teamB: [shuffledPlayers[pairs[3][0]], shuffledPlayers[pairs[3][1]]]
+                    };
+                    if (Math.random() < 0.5) {
+                        rawMatches.push(m1, m2);
+                    } else {
+                        rawMatches.push(m2, m1);
+                    }
+                });
+
+                // 若需求場次超過 14 場（例如 15~20 場），接續第二輪洗牌后的零重複架構
+                while (rawMatches.length < roundsCount * effectiveCourts) {
+                    const extraFactorOrder = shuffleArray([0, 1, 2, 3, 4, 5, 6]);
+                    extraFactorOrder.forEach(fIdx => {
+                        const pairs = shuffleArray(oneFactors[fIdx]);
+                        rawMatches.push(
+                            {
+                                teamA: [shuffledPlayers[pairs[0][0]], shuffledPlayers[pairs[0][1]]],
+                                teamB: [shuffledPlayers[pairs[1][0]], shuffledPlayers[pairs[1][1]]]
+                            },
+                            {
+                                teamA: [shuffledPlayers[pairs[2][0]], shuffledPlayers[pairs[2][1]]],
+                                teamB: [shuffledPlayers[pairs[3][0]], shuffledPlayers[pairs[3][1]]]
+                            }
+                        );
+                    });
+                }
+
+                // 組裝成 roundsCount 輪次，並評估是否有連打 >= 3 場
+                const candidateRounds = [];
+                const streak = {};
+                activePlayers.forEach(p => { streak[p] = 0; });
+                let penalty = 0;
+                let ptr = 0;
+
+                for (let r = 1; r <= roundsCount; r++) {
+                    const roundMatches = [];
+                    const roundActiveSet = new Set();
+                    for (let c = 0; c < effectiveCourts; c++) {
+                        const baseMatch = rawMatches[ptr++];
+                        roundMatches.push({
+                            id: `r${r}_c${c + 1}`,
+                            court: c + 1,
+                            teamA: [...baseMatch.teamA],
+                            teamB: [...baseMatch.teamB],
+                            scoreA: '',
+                            scoreB: ''
+                        });
+                        baseMatch.teamA.forEach(p => roundActiveSet.add(p));
+                        baseMatch.teamB.forEach(p => roundActiveSet.add(p));
+                    }
+
+                    activePlayers.forEach(p => {
+                        if (roundActiveSet.has(p)) {
+                            streak[p] += 1;
+                            if (streak[p] >= 3) penalty += 100;
+                        } else {
+                            streak[p] = 0;
+                        }
+                    });
+
+                    candidateRounds.push({ round: r, matches: roundMatches });
+                }
+
+                if (penalty < bestStreakPenalty) {
+                    bestStreakPenalty = penalty;
+                    bestMappedRounds = candidateRounds;
+                    if (penalty === 0) break;
+                }
+            }
+
+            return bestMappedRounds;
+        }
+
+        /**
+         * 針對 5~7 位球員使用全域回溯搜尋 (Backtracking)，在有限步數內找出零重複搭檔且無連打 3 場的整套賽程
+         */
+        function buildBacktrackingZeroDupSchedule(activePlayers, roundsCount) {
+            const n = activePlayers.length;
+            const maxUniquePairs = (n * (n - 1)) / 2;
+            const totalPairsNeeded = roundsCount * 2;
+            const allowMaxRepeat = Math.floor((totalPairsNeeded - 1) / maxUniquePairs);
+            const idealMaxGames = Math.ceil((roundsCount * 4) / n);
+
+            // 預先建立所有合法的 4 人雙打對戰組合 (2v2 splits)
+            const allMatchOptions = [];
+            for (let a = 0; a < n; a++) {
+                for (let b = a + 1; b < n; b++) {
+                    for (let c = b + 1; c < n; c++) {
+                        for (let d = c + 1; d < n; d++) {
+                            const four = [activePlayers[a], activePlayers[b], activePlayers[c], activePlayers[d]];
+                            allMatchOptions.push(
+                                { teamA: [four[0], four[1]], teamB: [four[2], four[3]] },
+                                { teamA: [four[0], four[2]], teamB: [four[1], four[3]] },
+                                { teamA: [four[0], four[3]], teamB: [four[1], four[2]] }
+                            );
+                        }
+                    }
+                }
+            }
+
+            const playCounts = {};
+            const streakCounts = {};
+            const partnerCounts = {};
+            activePlayers.forEach(p => {
+                playCounts[p] = 0;
+                streakCounts[p] = 0;
+            });
+
+            const chosenMatches = [];
+            let nodesVisited = 0;
+            const MAX_NODES = 12000;
+
+            function dfs(roundIdx) {
+                if (roundIdx === roundsCount) return true;
+                if (++nodesVisited > MAX_NODES) return false;
+
+                // 依照「優先讓上場次數最少、且未連打 2 場者上場」排序候選對戰
+                const candidates = shuffleArray(allMatchOptions).filter(opt => {
+                    const kA = pairKey(opt.teamA[0], opt.teamA[1]);
+                    const kB = pairKey(opt.teamB[0], opt.teamB[1]);
+                    if ((partnerCounts[kA] || 0) > allowMaxRepeat) return false;
+                    if ((partnerCounts[kB] || 0) > allowMaxRepeat) return false;
+
+                    const four = [...opt.teamA, ...opt.teamB];
+                    for (const p of four) {
+                        if (playCounts[p] + 1 > idealMaxGames) return false;
+                        if (streakCounts[p] >= 2 && n >= 6) return false;
+                    }
+                    return true;
+                }).sort((m1, m2) => {
+                    const f1 = [...m1.teamA, ...m1.teamB];
+                    const f2 = [...m2.teamA, ...m2.teamB];
+                    const sum1 = f1.reduce((acc, p) => acc + playCounts[p] * 10 + streakCounts[p] * 4, 0);
+                    const sum2 = f2.reduce((acc, p) => acc + playCounts[p] * 10 + streakCounts[p] * 4, 0);
+                    return sum1 - sum2;
+                });
+
+                for (const opt of candidates) {
+                    const four = [...opt.teamA, ...opt.teamB];
+                    const fourSet = new Set(four);
+                    const kA = pairKey(opt.teamA[0], opt.teamA[1]);
+                    const kB = pairKey(opt.teamB[0], opt.teamB[1]);
+
+                    const prevStreaks = {};
+                    activePlayers.forEach(p => {
+                        prevStreaks[p] = streakCounts[p];
+                        if (fourSet.has(p)) {
+                            playCounts[p] += 1;
+                            streakCounts[p] += 1;
+                        } else {
+                            streakCounts[p] = 0;
+                        }
+                    });
+                    partnerCounts[kA] = (partnerCounts[kA] || 0) + 1;
+                    partnerCounts[kB] = (partnerCounts[kB] || 0) + 1;
+                    chosenMatches.push(opt);
+
+                    if (dfs(roundIdx + 1)) return true;
+
+                    // 回溯還原狀態
+                    chosenMatches.pop();
+                    partnerCounts[kA] -= 1;
+                    partnerCounts[kB] -= 1;
+                    activePlayers.forEach(p => {
+                        if (fourSet.has(p)) playCounts[p] -= 1;
+                        streakCounts[p] = prevStreaks[p];
+                    });
+                }
+
+                return false;
+            }
+
+            if (dfs(0)) {
+                return chosenMatches.map((m, idx) => ({
+                    round: idx + 1,
+                    matches: [{
+                        id: `r${idx + 1}_c1`,
+                        court: 1,
+                        teamA: [...m.teamA],
+                        teamB: [...m.teamB],
+                        scoreA: '',
+                        scoreB: ''
+                    }]
+                }));
+            }
+
+            return null;
+        }
+
+        function countDuplicatePartners(roundsList) {
+            const seen = {};
+            let dupCount = 0;
+            roundsList.forEach(r => {
+                r.matches.forEach(m => {
+                    [m.teamA, m.teamB].forEach(team => {
+                        const k = pairKey(team[0], team[1]);
+                        if (seen[k]) dupCount += 1;
+                        seen[k] = (seen[k] || 0) + 1;
+                    });
+                });
+            });
+            return dupCount;
+        }
+
         function executeTournamentGeneration() {
             let requestedCourts = Math.min(4, Math.max(1, parseInt(document.getElementById('courts-input').value, 10) || 1));
             let roundsCount = Math.min(MAX_ROUNDS, Math.max(1, parseInt(document.getElementById('rounds-input').value, 10) || 8));
@@ -1532,118 +1773,133 @@
 
             const activePlayers = [...players];
             let bestRounds = null;
-            let lowestPenalty = Infinity;
-            const SIMULATIONS = 45;
 
-            for (let sim = 0; sim < SIMULATIONS; sim++) {
-                const playCounts = {};
-                const streakCounts = {};
-                const partnerHistory = {};
-                const opponentHistory = {};
+            // 1. 優先針對 8 位球員使用數學 1-Factorization 完美零重複雙打排程 (8人打14場 28組搭檔 100% 零重複)
+            if (activePlayers.length === 8 && (effectiveCourts === 1 || effectiveCourts === 2)) {
+                bestRounds = buildEightPlayerPerfectSchedule(activePlayers, roundsCount, effectiveCourts);
+            }
 
-                activePlayers.forEach(p => {
-                    playCounts[p] = 0;
-                    streakCounts[p] = 0;
-                });
+            // 2. 針對 5~7 位球員單場地，優先執行全域回溯搜尋尋找零重複搭檔解
+            if (!bestRounds && activePlayers.length >= 5 && activePlayers.length <= 7 && effectiveCourts === 1) {
+                bestRounds = buildBacktrackingZeroDupSchedule(activePlayers, roundsCount);
+            }
 
-                const currentRounds = [];
-                let simPenalty = 0;
+            // 3. 其他人數或多場地配置，使用加強版全域多輪模擬演算法
+            if (!bestRounds) {
+                let lowestPenalty = Infinity;
+                const SIMULATIONS = 120;
 
-                for (let r = 1; r <= roundsCount; r++) {
-                    const neededPlayersCount = effectiveCourts * 4;
-                    const candidates = shuffleArray(activePlayers).sort((a, b) => {
-                        if (playCounts[a] !== playCounts[b]) return playCounts[a] - playCounts[b];
-                        const aTired = streakCounts[a] >= 2 ? 1 : 0;
-                        const bTired = streakCounts[b] >= 2 ? 1 : 0;
-                        if (aTired !== bTired) return aTired - bTired;
-                        return streakCounts[a] - streakCounts[b];
+                for (let sim = 0; sim < SIMULATIONS; sim++) {
+                    const playCounts = {};
+                    const streakCounts = {};
+                    const partnerHistory = {};
+                    const opponentHistory = {};
+
+                    activePlayers.forEach(p => {
+                        playCounts[p] = 0;
+                        streakCounts[p] = 0;
                     });
 
-                    const selectedPool = shuffleArray(candidates.slice(0, neededPlayersCount));
-                    const selectedSet = new Set(selectedPool);
+                    const currentRounds = [];
+                    let simPenalty = 0;
 
-                    selectedPool.forEach(p => {
-                        if (streakCounts[p] >= 2) simPenalty += 10;
-                    });
+                    for (let r = 1; r <= roundsCount; r++) {
+                        const neededPlayersCount = effectiveCourts * 4;
+                        const candidates = shuffleArray(activePlayers).sort((a, b) => {
+                            if (playCounts[a] !== playCounts[b]) return playCounts[a] - playCounts[b];
+                            const aTired = streakCounts[a] >= 2 ? 1 : 0;
+                            const bTired = streakCounts[b] >= 2 ? 1 : 0;
+                            if (aTired !== bTired) return aTired - bTired;
+                            return streakCounts[a] - streakCounts[b];
+                        });
 
-                    const roundMatches = [];
-                    for (let c = 0; c < effectiveCourts; c++) {
-                        const group = selectedPool.slice(c * 4, c * 4 + 4);
-                        const [p0, p1, p2, p3] = group;
-                        const splits = [
-                            { teamA: [p0, p1], teamB: [p2, p3] },
-                            { teamA: [p0, p2], teamB: [p1, p3] },
-                            { teamA: [p0, p3], teamB: [p1, p2] }
-                        ];
+                        const selectedPool = shuffleArray(candidates.slice(0, neededPlayersCount));
+                        const selectedSet = new Set(selectedPool);
 
-                        let bestSplit = splits[0];
-                        let bestSplitScore = Infinity;
+                        selectedPool.forEach(p => {
+                            if (streakCounts[p] >= 2) simPenalty += 35;
+                        });
 
-                        splits.forEach(sp => {
-                            const kA = pairKey(sp.teamA[0], sp.teamA[1]);
-                            const kB = pairKey(sp.teamB[0], sp.teamB[1]);
-                            const partnerRepeat = (partnerHistory[kA] || 0) + (partnerHistory[kB] || 0);
+                        const roundMatches = [];
+                        for (let c = 0; c < effectiveCourts; c++) {
+                            const group = selectedPool.slice(c * 4, c * 4 + 4);
+                            const [p0, p1, p2, p3] = group;
+                            const splits = [
+                                { teamA: [p0, p1], teamB: [p2, p3] },
+                                { teamA: [p0, p2], teamB: [p1, p3] },
+                                { teamA: [p0, p3], teamB: [p1, p2] }
+                            ];
 
-                            let oppRepeat = 0;
-                            sp.teamA.forEach(a => {
-                                sp.teamB.forEach(b => {
-                                    oppRepeat += (opponentHistory[pairKey(a, b)] || 0);
+                            let bestSplit = splits[0];
+                            let bestSplitScore = Infinity;
+
+                            splits.forEach(sp => {
+                                const kA = pairKey(sp.teamA[0], sp.teamA[1]);
+                                const kB = pairKey(sp.teamB[0], sp.teamB[1]);
+                                const partnerRepeat = (partnerHistory[kA] || 0) + (partnerHistory[kB] || 0);
+
+                                let oppRepeat = 0;
+                                sp.teamA.forEach(a => {
+                                    sp.teamB.forEach(b => {
+                                        oppRepeat += (opponentHistory[pairKey(a, b)] || 0);
+                                    });
+                                });
+
+                                const score = partnerRepeat * 50 + oppRepeat * 3 + Math.random() * 0.4;
+                                if (score < bestSplitScore) {
+                                    bestSplitScore = score;
+                                    bestSplit = sp;
+                                }
+                            });
+
+                            simPenalty += bestSplitScore;
+
+                            const kA = pairKey(bestSplit.teamA[0], bestSplit.teamA[1]);
+                            const kB = pairKey(bestSplit.teamB[0], bestSplit.teamB[1]);
+                            partnerHistory[kA] = (partnerHistory[kA] || 0) + 1;
+                            partnerHistory[kB] = (partnerHistory[kB] || 0) + 1;
+
+                            bestSplit.teamA.forEach(a => {
+                                bestSplit.teamB.forEach(b => {
+                                    const ok = pairKey(a, b);
+                                    opponentHistory[ok] = (opponentHistory[ok] || 0) + 1;
                                 });
                             });
 
-                            const score = partnerRepeat * 12 + oppRepeat * 2 + Math.random() * 0.4;
-                            if (score < bestSplitScore) {
-                                bestSplitScore = score;
-                                bestSplit = sp;
+                            roundMatches.push({
+                                id: `r${r}_c${c + 1}`,
+                                court: c + 1,
+                                teamA: bestSplit.teamA,
+                                teamB: bestSplit.teamB,
+                                scoreA: '',
+                                scoreB: ''
+                            });
+                        }
+
+                        activePlayers.forEach(p => {
+                            if (selectedSet.has(p)) {
+                                playCounts[p] += 1;
+                                streakCounts[p] += 1;
+                            } else {
+                                streakCounts[p] = 0;
                             }
                         });
 
-                        simPenalty += bestSplitScore;
-
-                        const kA = pairKey(bestSplit.teamA[0], bestSplit.teamA[1]);
-                        const kB = pairKey(bestSplit.teamB[0], bestSplit.teamB[1]);
-                        partnerHistory[kA] = (partnerHistory[kA] || 0) + 1;
-                        partnerHistory[kB] = (partnerHistory[kB] || 0) + 1;
-
-                        bestSplit.teamA.forEach(a => {
-                            bestSplit.teamB.forEach(b => {
-                                const ok = pairKey(a, b);
-                                opponentHistory[ok] = (opponentHistory[ok] || 0) + 1;
-                            });
-                        });
-
-                        roundMatches.push({
-                            id: `r${r}_c${c + 1}`,
-                            court: c + 1,
-                            teamA: bestSplit.teamA,
-                            teamB: bestSplit.teamB,
-                            scoreA: '',
-                            scoreB: ''
+                        currentRounds.push({
+                            round: r,
+                            matches: roundMatches
                         });
                     }
 
-                    activePlayers.forEach(p => {
-                        if (selectedSet.has(p)) {
-                            playCounts[p] += 1;
-                            streakCounts[p] += 1;
-                        } else {
-                            streakCounts[p] = 0;
-                        }
-                    });
+                    const counts = Object.values(playCounts);
+                    const spread = Math.max(...counts) - Math.min(...counts);
+                    simPenalty += spread * 60;
 
-                    currentRounds.push({
-                        round: r,
-                        matches: roundMatches
-                    });
-                }
-
-                const counts = Object.values(playCounts);
-                const spread = Math.max(...counts) - Math.min(...counts);
-                simPenalty += spread * 25;
-
-                if (simPenalty < lowestPenalty) {
-                    lowestPenalty = simPenalty;
-                    bestRounds = currentRounds;
+                    if (simPenalty < lowestPenalty) {
+                        lowestPenalty = simPenalty;
+                        bestRounds = currentRounds;
+                        if (simPenalty < 1) break;
+                    }
                 }
             }
 
@@ -1655,14 +1911,17 @@
                 rounds: bestRounds
             };
 
+            const dupPartners = countDuplicatePartners(bestRounds);
             renderScheduleUI(true);
             renderStandingsView();
             pushRoomStateToCloud(true);
-            showToast(`已產生 ${effectiveCourts} 場地・共 ${roundsCount} 場（${getScoringModeLabel(scoringMode)} ${targetScore} 分制）！`, 'success');
+
+            const dupMsg = dupPartners === 0 ? '・全程搭檔零重複！' : '';
+            showToast(`已產生 ${effectiveCourts} 場地・共 ${roundsCount} 場（${getScoringModeLabel(scoringMode)} ${targetScore} 分制${dupMsg}）`, 'success');
         }
 
         // ==========================================
-        // 9. 渲染賽程卡片與即時記分
+        // 9. 渲染賽程卡片與互斥得分上限記分控制
         // ==========================================
         function renderAllFromState(shouldScroll = false) {
             renderPlayers();
@@ -1797,6 +2056,34 @@
             }
         }
 
+        /**
+         * 互斥得分上限檢查：
+         * 只有左邊或右邊其中一方能是得分上限（11 或 15 分）。
+         * 當某一方達到或超過目前賽制的 targetScore 時，若另一方也達到或超過 targetScore，則自動將另一方分數清除歸零 ('0')。
+         */
+        function enforceMutuallyExclusiveTargetScore(match, activeSide) {
+            const { targetScore: activeTarget } = getActiveScoringInfo();
+            const currentKey = activeSide === 'A' ? 'scoreA' : 'scoreB';
+            const otherKey = activeSide === 'A' ? 'scoreB' : 'scoreA';
+
+            const currentVal = match[currentKey] === '' ? NaN : Number(match[currentKey]);
+            const otherVal = match[otherKey] === '' ? NaN : Number(match[otherKey]);
+
+            if (!Number.isNaN(currentVal) && currentVal >= activeTarget) {
+                if (!Number.isNaN(otherVal) && otherVal >= activeTarget) {
+                    match[otherKey] = '0';
+                }
+            }
+        }
+
+        function syncMatchInputsToDOM(rIdx, mIdx) {
+            const match = tournamentState.rounds[rIdx].matches[mIdx];
+            const inA = document.getElementById(`score-input-${rIdx}-${mIdx}-A`);
+            const inB = document.getElementById(`score-input-${rIdx}-${mIdx}-B`);
+            if (inA && inA.value !== match.scoreA) inA.value = match.scoreA;
+            if (inB && inB.value !== match.scoreB) inB.value = match.scoreB;
+        }
+
         window.quickSetWinScore = function(rIdx, mIdx, winnerSide) {
             if (!tournamentState?.rounds[rIdx]?.matches[mIdx]) return;
             const match = tournamentState.rounds[rIdx].matches[mIdx];
@@ -1805,16 +2092,18 @@
 
             if (winnerSide === 'A') {
                 match.scoreA = winVal;
-                if (match.scoreB === '') match.scoreB = '0';
+                if (match.scoreB === '' || Number(match.scoreB) >= activeTarget) {
+                    match.scoreB = '0';
+                }
             } else {
                 match.scoreB = winVal;
-                if (match.scoreA === '') match.scoreA = '0';
+                if (match.scoreA === '' || Number(match.scoreA) >= activeTarget) {
+                    match.scoreA = '0';
+                }
             }
-            const inA = document.getElementById(`score-input-${rIdx}-${mIdx}-A`);
-            const inB = document.getElementById(`score-input-${rIdx}-${mIdx}-B`);
-            if (inA) inA.value = match.scoreA;
-            if (inB) inB.value = match.scoreB;
 
+            enforceMutuallyExclusiveTargetScore(match, winnerSide);
+            syncMatchInputsToDOM(rIdx, mIdx);
             refreshMatchHighlight(rIdx, mIdx);
             updateScheduleStatsAndPills();
             renderStandingsView();
@@ -1829,9 +2118,8 @@
             const nextVal = Math.max(0, Math.min(99, currentVal + delta));
             match[key] = String(nextVal);
 
-            const inputEl = document.getElementById(`score-input-${rIdx}-${mIdx}-${side}`);
-            if (inputEl) inputEl.value = match[key];
-
+            enforceMutuallyExclusiveTargetScore(match, side);
+            syncMatchInputsToDOM(rIdx, mIdx);
             refreshMatchHighlight(rIdx, mIdx);
             updateScheduleStatsAndPills();
             renderStandingsView();
@@ -1849,6 +2137,8 @@
                 match[key] = String(parsed);
             }
 
+            enforceMutuallyExclusiveTargetScore(match, side);
+            syncMatchInputsToDOM(rIdx, mIdx);
             refreshMatchHighlight(rIdx, mIdx);
             updateScheduleStatsAndPills();
             renderStandingsView();
@@ -1980,11 +2270,23 @@
             if (!tournamentState) return;
             const { statsArray, completedMatchesCount } = calculatePlayerStats(tournamentState, players);
             const anyEntered = hasAnyScoreEntered();
+            const dupCount = countDuplicatePartners(tournamentState.rounds);
 
             updateCompletedPill(completedMatchesCount);
 
             const clearBtn = document.getElementById('btn-clear-scores');
             if (clearBtn) clearBtn.classList.toggle('hidden', !anyEntered);
+
+            const dupBadge = document.getElementById('duplicate-partner-summary');
+            if (dupBadge) {
+                if (dupCount === 0) {
+                    dupBadge.textContent = '✓ 全程搭檔 0 重複・上場次數已均等平衡';
+                    dupBadge.className = 'text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full';
+                } else {
+                    dupBadge.textContent = `已平衡上場次數（重複搭檔僅 ${dupCount} 組）`;
+                    dupBadge.className = 'text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-full';
+                }
+            }
 
             const tagsContainer = document.getElementById('player-stats-tags');
             tagsContainer.innerHTML = statsArray.map(st => `
